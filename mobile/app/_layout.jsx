@@ -28,6 +28,10 @@ function useProtectedRoutes() {
     const group = segments[0];
     const inAuthGroup = group === "(auth)";
 
+    // app/index.jsx owns "/" and redirects from there; stepping in here as
+    // well would fight it
+    if (!group) return;
+
     if (!user) {
       if (!inAuthGroup) router.replace("/(auth)/login");
       return;
