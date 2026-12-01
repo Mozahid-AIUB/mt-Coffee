@@ -75,9 +75,9 @@ const FormInput = forwardRef(function FormInput(
             style={styles.reveal}
           >
             {revealed ? (
-              <EyeOff size={20} color={c.muted} />
-            ) : (
               <Eye size={20} color={c.muted} />
+            ) : (
+              <EyeOff size={20} color={c.muted} />
             )}
           </Pressable>
         )}
