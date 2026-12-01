@@ -263,7 +263,7 @@ import {
       };
     }
 
-    async getNextLunchMenu() {
+    async getNextLunchMenu(userId?: string) {
         // Get today's date in Bangladesh time.
         const dhakaDate = new Intl.DateTimeFormat('en-CA', {
           timeZone: 'Asia/Dhaka',
@@ -296,6 +296,14 @@ import {
                 createdAt: 'asc',
               },
             },
+            // The caller's own check-in, so the clients can show whether
+            // they are already in. Without a userId this stays empty.
+            checkins: userId
+              ? {
+                  where: { userId },
+                  take: 1,
+                }
+              : false,
           },
         });
 
@@ -307,10 +315,17 @@ import {
           };
         }
 
+        // Hand back one myCheckin rather than the raw relation: the clients
+        // only ask "am I in, and with which dish".
+        const { checkins, ...rest } = menu;
+
         return {
           success: true,
           message: 'Next lunch menu retrieved successfully.',
-          data: menu,
+          data: {
+            ...rest,
+            myCheckin: checkins?.[0] ?? null,
+          },
         };
       }
 
