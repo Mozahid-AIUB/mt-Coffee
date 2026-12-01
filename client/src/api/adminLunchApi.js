@@ -6,7 +6,7 @@ export async function getMenus() {
 }
 
 // cutoffTime is "HH:mm" on the evening before, Bangladesh time. Left out, the
-// API falls back to 22:00.
+// API falls back to 22:30.
 export async function createMenu(date, dishes, cutoffTime) {
   const res = await api.post("/admin/lunch/menu", {
     date,

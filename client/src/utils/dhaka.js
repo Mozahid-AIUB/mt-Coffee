@@ -28,7 +28,7 @@ export const dayNameOf = (date) => DAY_NAMES[new Date(toYmd(date) + "T00:00:00Z"
 
 // Check-in closes the night before, at 10pm Dhaka time unless the admin set
 // another time on the menu. Pass the menu's cutoffAt to use that instead.
-export const DEFAULT_CUTOFF_TIME = "22:00";
+export const DEFAULT_CUTOFF_TIME = "22:30";
 
 export function cutoffMs(date, cutoffAt) {
   if (cutoffAt) return Date.parse(cutoffAt);
@@ -82,6 +82,13 @@ export function formatClock(now = Date.now()) {
   const ampm = h >= 12 ? "PM" : "AM";
   const h12 = h % 12 || 12;
   return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
+}
+
+// A stored cut-off instant as the clock time employees read, Dhaka time
+export function formatCutoffClock(cutoffAt) {
+  const ms = Date.parse(cutoffAt);
+  if (Number.isNaN(ms)) return "";
+  return formatClock(ms);
 }
 
 export function formatCountdown(ms) {

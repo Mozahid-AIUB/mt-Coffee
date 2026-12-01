@@ -14,7 +14,7 @@ import {
 
   // Check-in closes at 10:00 PM Bangladesh time the evening before lunch,
   // unless the admin sets another time on the menu.
-  const DEFAULT_CUTOFF_TIME = '22:00';
+  const DEFAULT_CUTOFF_TIME = '22:30';
 
   @Injectable()
   export class LunchService {

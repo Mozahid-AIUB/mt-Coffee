@@ -23,7 +23,7 @@ export class UpdateMenuDto {
   // Bangladesh time.
   @IsOptional()
   @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, {
-    message: 'cutoffTime must be a 24-hour time such as "22:00".',
+    message: 'cutoffTime must be a 24-hour time such as "22:30".',
   })
   cutoffTime?: string;
 }
