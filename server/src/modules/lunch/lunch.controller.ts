@@ -34,8 +34,9 @@
     constructor(private readonly lunchService: LunchService) {}
 
     @Get('week')
-    async getNextLunchMenu() {
-      return this.lunchService.getNextLunchMenu();
+    async getNextLunchMenu(@Req() request: AuthenticatedRequest) {
+      // The caller's id, so the menu can carry their own check-in back
+      return this.lunchService.getNextLunchMenu(request.user.id);
     }
     @Post('checkin')
     async checkIn(
