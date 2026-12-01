@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Check, ChefHat, LogOut, X } from "lucide-react-native";
+import { Check, ChefHat, ClipboardCheck, Timer, WifiOff, X } from "lucide-react-native";
 
 import Screen, { ScreenLoader, ScreenMessage } from "../../src/components/Screen";
 import StatusBadge from "../../src/components/StatusBadge";
 import { useToast } from "../../src/components/Toast";
 import { getAdminOrders, updateOrderStatus } from "../../src/api/adminSnacksApi";
-import { useAuth } from "../../src/context/AuthContext";
+import { useConfirmExit } from "../../src/hooks/useConfirmExit";
+import { useNow } from "../../src/hooks/useNow";
 import { useTheme } from "../../src/theme/useTheme";
+import * as haptics from "../../src/utils/haptics";
 import { popupConfirm, popupError } from "../../src/utils/popup";
 
 // The web client polls every 10s; the tea server works from this screen
@@ -58,7 +60,10 @@ function ActionButton({ action, onPress, disabled }) {
   );
 }
 
-function AdminOrderCard({ order, onAdvance, busy }) {
+// How long an order has been waiting before it starts looking late
+const LATE_AFTER_MIN = 10;
+
+function AdminOrderCard({ order, onAdvance, busy, now }) {
   const c = useTheme();
 
   const placedAt = new Date(order.createdAt).toLocaleTimeString("en-US", {
@@ -67,6 +72,15 @@ function AdminOrderCard({ order, onAdvance, busy }) {
     hour12: true,
     timeZone: "Asia/Dhaka",
   });
+
+  // Age matters more than the clock time here: it answers "who has been
+  // waiting longest", which is the order to work in
+  const open = order.status === "PENDING" || order.status === "PREPARING";
+  const waitingMin = Math.max(
+    0,
+    Math.floor((now - Date.parse(order.createdAt)) / 60000)
+  );
+  const late = open && waitingMin >= LATE_AFTER_MIN;
 
   const chosen = order.options ? Object.values(order.options).join(", ") : "";
   const actions = NEXT_STATUS[order.status] ?? [];
@@ -111,9 +125,23 @@ function AdminOrderCard({ order, onAdvance, busy }) {
         </Text>
       ) : null}
 
-      <Text style={{ color: c.muted, fontSize: c.fontSize.xs, marginTop: 6 }}>
-        {placedAt}
-      </Text>
+      <View style={styles.timeRow}>
+        <Text style={{ color: c.muted, fontSize: c.fontSize.xs }}>{placedAt}</Text>
+        {open && (
+          <View style={styles.waiting}>
+            <Timer size={12} color={late ? c.danger : c.muted} />
+            <Text
+              style={{
+                color: late ? c.danger : c.muted,
+                fontSize: c.fontSize.xs,
+                fontWeight: late ? "700" : "500",
+              }}
+            >
+              {waitingMin < 1 ? "just now" : `waiting ${waitingMin}m`}
+            </Text>
+          </View>
+        )}
+      </View>
 
       {actions.length > 0 && (
         <View style={styles.actions}>
@@ -134,12 +162,17 @@ function AdminOrderCard({ order, onAdvance, busy }) {
 export default function AdminOrders() {
   const c = useTheme();
   const toast = useToast();
-  const { signOut, user } = useAuth();
+
+  // Keeps the waiting times moving between polls
+  const now = useNow(30000);
 
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState(null);
+
+  // This is the first screen, so Android's back would close the app
+  useConfirmExit(() => toast("Press back again to exit"));
 
   const load = useCallback(async () => {
     try {
@@ -189,11 +222,13 @@ export default function AdminOrders() {
     setBusyId(order.id);
     try {
       await updateOrderStatus(order.id, action.status);
+      haptics.succeeded();
       toast(
         action.status === "CANCELLED" ? "Order cancelled" : `Marked ${action.label}`
       );
       await load();
     } catch (e) {
+      haptics.failed();
       popupError(
         "Could not update",
         e.response?.data?.message || "Please try again."
@@ -215,11 +250,6 @@ export default function AdminOrders() {
     };
   }, [orders]);
 
-  const handleSignOut = async () => {
-    const ok = await popupConfirm("Sign out?", user?.email, "Sign out");
-    if (ok) await signOut();
-  };
-
   return (
     <Screen
       title="Snack orders"
@@ -228,13 +258,22 @@ export default function AdminOrders() {
       refreshing={refreshing}
     >
       {error ? (
-        <ScreenMessage message={error} onRetry={load} />
+        <ScreenMessage
+          icon={WifiOff}
+          message="Could not load orders"
+          hint={error}
+          onRetry={load}
+        />
       ) : orders === null ? (
         <ScreenLoader />
       ) : (
         <>
           {open.length === 0 ? (
-            <ScreenMessage message="No open orders. New ones appear here." />
+            <ScreenMessage
+              icon={ClipboardCheck}
+              message="All caught up"
+              hint="New orders will show up here."
+            />
           ) : (
             <View style={styles.list}>
               {open.map((order) => (
@@ -243,6 +282,7 @@ export default function AdminOrders() {
                   order={order}
                   onAdvance={handleAdvance}
                   busy={busyId === order.id}
+                  now={now}
                 />
               ))}
             </View>
@@ -262,6 +302,7 @@ export default function AdminOrders() {
                     order={order}
                     onAdvance={handleAdvance}
                     busy={false}
+                    now={now}
                   />
                 ))}
               </View>
@@ -270,21 +311,14 @@ export default function AdminOrders() {
         </>
       )}
 
-      <Pressable
-        onPress={handleSignOut}
-        accessibilityRole="button"
-        style={styles.signOut}
-        hitSlop={8}
-      >
-        <LogOut size={15} color={c.muted} />
-        <Text style={{ color: c.muted, fontSize: c.fontSize.sm }}>Sign out</Text>
-      </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   list: { gap: 10 },
+  timeRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
+  waiting: { flexDirection: "row", alignItems: "center", gap: 4 },
   card: { borderWidth: 1, padding: 15 },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 7 },
   itemName: { fontWeight: "700" },
@@ -308,12 +342,4 @@ const styles = StyleSheet.create({
   },
   section: { marginTop: 28 },
   sectionTitle: { fontWeight: "700", marginBottom: 10 },
-  signOut: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 7,
-    marginTop: 36,
-    paddingVertical: 12,
-  },
 });

@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { BarChart3, ClipboardList, UtensilsCrossed } from "lucide-react-native";
+import { BarChart3, ClipboardList, User, UtensilsCrossed } from "lucide-react-native";
 
 import { useTheme } from "../../src/theme/useTheme";
 
@@ -47,6 +47,13 @@ export default function AdminLayout() {
         options={{
           title: "Report",
           tabBarIcon: ({ color, size }) => <BarChart3 color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="me"
+        options={{
+          title: "Me",
+          tabBarIcon: ({ color, size }) => <User color={color} size={size} />,
         }}
       />
     </Tabs>

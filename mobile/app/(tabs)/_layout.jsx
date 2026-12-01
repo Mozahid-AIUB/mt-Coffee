@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { CupSoda, UtensilsCrossed } from "lucide-react-native";
+import { CupSoda, User, UtensilsCrossed } from "lucide-react-native";
 
 import { useTheme } from "../../src/theme/useTheme";
 
@@ -41,6 +41,13 @@ export default function TabsLayout() {
         options={{
           title: "Snacks",
           tabBarIcon: ({ color, size }) => <CupSoda color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="me"
+        options={{
+          title: "Me",
+          tabBarIcon: ({ color, size }) => <User color={color} size={size} />,
         }}
       />
     </Tabs>
