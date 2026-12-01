@@ -2,7 +2,7 @@
   "name": "manush-lunch-mobile",
   "version": "1.0.0",
   "private": true,
-  "main": "expo-router/entry",
+  "main": "index.js",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.0",
+    "babel-preset-expo": "^58.0.27",
     "typescript": "~5.9.2"
   }
 }
