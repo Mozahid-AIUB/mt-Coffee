@@ -170,7 +170,7 @@ function MenuForm({ editMenu, onSave, onCancel }) {
         </div>
       )}
 
-      {/* Check-in cut-off. Defaults to 10:00 PM, and an admin can move it
+      {/* Check-in cut-off. Defaults to 10:30 PM, and an admin can move it
           either way — later to keep check-in open, earlier to close it off. */}
       <div className="mb-4">
         <label
@@ -196,7 +196,7 @@ function MenuForm({ editMenu, onSave, onCancel }) {
               disabled={busy}
               className="h-9 rounded-xl border border-border px-3 text-xs font-medium text-muted transition hover:bg-surface-2 disabled:opacity-50"
             >
-              Reset to 10:00 PM
+              Reset to 10:30 PM
             </button>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LogIn, LogOut } from "lucide-react";
 import { getWeek, checkin, cancelCheckin } from "../api/lunchApi";
+import { formatCutoffClock } from "../utils/dhaka";
 import { popupError, popupQuick } from "../utils/popup";
 
 function Skeleton() {
@@ -64,7 +65,9 @@ export default function Lunch() {
     <div>
       <h1 className="text-2xl font-bold tracking-tight">Lunch</h1>
       <p className="mt-1 text-sm text-muted">
-        Will you have lunch tomorrow? Check-in closes at 10:00 PM.
+        Will you have lunch tomorrow?
+        {/* The time comes from the menu, since an admin can move it */}
+        {menu?.cutoffAt && ` Check-in closes at ${formatCutoffClock(menu.cutoffAt)}.`}
       </p>
 
       <div className="mt-6">
