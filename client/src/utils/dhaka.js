@@ -26,11 +26,25 @@ export function weekDates(now = Date.now()) {
 
 export const dayNameOf = (date) => DAY_NAMES[new Date(toYmd(date) + "T00:00:00Z").getUTCDay()];
 
-// Check-in closes at 10pm Dhaka time the night before
-export function cutoffMs(date) {
+// Check-in closes the night before, at 10pm Dhaka time unless the admin set
+// another time on the menu. Pass the menu's cutoffAt to use that instead.
+export const DEFAULT_CUTOFF_TIME = "22:00";
+
+export function cutoffMs(date, cutoffAt) {
+  if (cutoffAt) return Date.parse(cutoffAt);
   const prev = new Date(date + "T00:00:00Z");
   prev.setUTCDate(prev.getUTCDate() - 1);
-  return Date.parse(`${ymd(prev)}T22:00:00+06:00`);
+  return Date.parse(`${ymd(prev)}T${DEFAULT_CUTOFF_TIME}:00+06:00`);
+}
+
+// An ISO timestamp as the "HH:mm" an admin sees and edits, in Dhaka time
+export function cutoffTimeOf(cutoffAt) {
+  if (!cutoffAt) return DEFAULT_CUTOFF_TIME;
+  const t = new Date(Date.parse(cutoffAt) + OFFSET);
+  if (Number.isNaN(t.getTime())) return DEFAULT_CUTOFF_TIME;
+  return `${String(t.getUTCHours()).padStart(2, "0")}:${String(
+    t.getUTCMinutes()
+  ).padStart(2, "0")}`;
 }
 
 export const formatDate = (date) =>
