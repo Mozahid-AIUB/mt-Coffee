@@ -12,12 +12,41 @@ import {
   import { UpdateMenuDto } from './dto/update-menu.dto';
   import { CheckinDto } from './dto/checkin.dto';
 
+  // Check-in closes at 10:00 PM Bangladesh time the evening before lunch,
+  // unless the admin sets another time on the menu.
+  const DEFAULT_CUTOFF_TIME = '22:00';
+
   @Injectable()
   export class LunchService {
     constructor(
       private readonly prisma: PrismaService,
       private readonly pushService: PushService,
     ) {}
+
+    /**
+     * Turns a lunch date and an "HH:mm" wall-clock time into the instant
+     * check-in closes: that time on the previous day, Bangladesh time.
+     *
+     * Bangladesh is UTC+6 all year with no daylight saving, so the fixed
+     * +06:00 offset is safe here.
+     */
+    private resolveCutoff(date: string, cutoffTime?: string) {
+      const time = cutoffTime ?? DEFAULT_CUTOFF_TIME;
+
+      // The day before the lunch date, as YYYY-MM-DD
+      const previousDay = new Date(`${date}T00:00:00.000Z`);
+      previousDay.setUTCDate(previousDay.getUTCDate() - 1);
+
+      const cutoffAt = new Date(
+        `${previousDay.toISOString().slice(0, 10)}T${time}:00.000+06:00`,
+      );
+
+      if (Number.isNaN(cutoffAt.getTime())) {
+        throw new BadRequestException('Invalid check-in cut-off time.');
+      }
+
+      return cutoffAt;
+    }
 
     async createMenu(
       createMenuDto: CreateMenuDto,
@@ -58,10 +87,11 @@ import {
         );
       }
 
-      // Calculate 10:00 PM Bangladesh time on the previous day.
-      const cutoffAt = new Date(
-        new Date(`${date}T00:00:00.000+06:00`).getTime() -
-          2 * 60 * 60 * 1000,
+      // Check-in closes the evening before, at 10:00 PM Bangladesh time
+      // unless the admin chose another time.
+      const cutoffAt = this.resolveCutoff(
+        date,
+        createMenuDto.cutoffTime,
       );
 
       // Save the menu and dishes together.
@@ -124,6 +154,14 @@ import {
       menuId: string,
       updateMenuDto: UpdateMenuDto,
     ) {
+      const { dishes, cutoffTime } = updateMenuDto;
+
+      if (!dishes && !cutoffTime) {
+        throw new BadRequestException(
+          'Send dishes, a cut-off time, or both.',
+        );
+      }
+
       const menu = await this.prisma.lunchMenu.findUnique({
         where: { id: menuId },
         include: {
@@ -137,27 +175,43 @@ import {
         throw new NotFoundException('Lunch menu not found.');
       }
 
-      if (menu._count.checkins > 0) {
+      // Replacing the dishes would strip the choice off every check-in, so it
+      // is refused once anybody has checked in. Moving the cut-off is allowed:
+      // an admin has to be able to extend check-in while people are still
+      // arriving.
+      if (dishes && menu._count.checkins > 0) {
         throw new BadRequestException(
-          'This menu cannot be changed because employees have already checked in.',
+          'The dishes cannot be changed because employees have already checked in.',
         );
       }
 
+      const cutoffAt = cutoffTime
+        ? this.resolveCutoff(
+            menu.date.toISOString().slice(0, 10),
+            cutoffTime,
+          )
+        : undefined;
+
       // Replace the dishes in one transaction so a failure leaves nothing behind.
       const updatedMenu = await this.prisma.$transaction(async (transaction) => {
-        await transaction.lunchDish.deleteMany({
-          where: { menuId },
-        });
+        if (dishes) {
+          await transaction.lunchDish.deleteMany({
+            where: { menuId },
+          });
+        }
 
         return transaction.lunchMenu.update({
           where: { id: menuId },
           data: {
-            dishes: {
-              create: updateMenuDto.dishes.map((dish) => ({
-                name: dish.name.trim(),
-                description: dish.description?.trim() || null,
-              })),
-            },
+            ...(cutoffAt && { cutoffAt }),
+            ...(dishes && {
+              dishes: {
+                create: dishes.map((dish) => ({
+                  name: dish.name.trim(),
+                  description: dish.description?.trim() || null,
+                })),
+              },
+            }),
           },
           include: {
             dishes: true,

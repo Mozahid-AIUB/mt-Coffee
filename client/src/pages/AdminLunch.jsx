@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2, Save, Edit3, X, Calendar, ChefHat } from "lucide-react";
+import { Plus, Trash2, Save, Edit3, X, Clock, ChefHat } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { getMenus, createMenu, updateMenu, deleteMenu } from "../api/adminLunchApi";
-import { weekDates, dayNameOf, formatDate, toYmd, cutoffMs, formatCountdown } from "../utils/dhaka";
+import {
+  weekDates,
+  dayNameOf,
+  formatDate,
+  toYmd,
+  cutoffTimeOf,
+  formatCountdown,
+  DEFAULT_CUTOFF_TIME,
+} from "../utils/dhaka";
 import { useNow } from "../hooks/useNow";
 import { popupConfirm, popupError, popupQuick, popupSuccess } from "../utils/popup";
 
@@ -51,6 +59,9 @@ function MenuForm({ editMenu, onSave, onCancel }) {
     editMenu?.dishes?.map((d) => ({ ...d, _errName: "" })) || [
       { id: "", name: "", description: "", _errName: "" },
     ]
+  );
+  const [cutoffTime, setCutoffTime] = useState(() =>
+    cutoffTimeOf(editMenu?.cutoffAt)
   );
   const [busy, setBusy] = useState(false);
   const [dateErr, setDateErr] = useState("");
@@ -111,10 +122,10 @@ function MenuForm({ editMenu, onSave, onCancel }) {
         description: (d.description || "").trim() || undefined,
       }));
       if (isEdit) {
-        await onSave(editMenu.id, cleanDishes);
+        await onSave(editMenu.id, cleanDishes, cutoffTime);
         popupQuick("Menu updated");
       } else {
-        await onSave(date, cleanDishes);
+        await onSave(date, cleanDishes, cutoffTime);
         popupSuccess("Menu saved", `${dayNameOf(date)}, ${formatDate(date)}`);
       }
     } catch (e) {
@@ -158,6 +169,38 @@ function MenuForm({ editMenu, onSave, onCancel }) {
           {dateErr && <p className="mt-1 text-xs text-danger">{dateErr}</p>}
         </div>
       )}
+
+      {/* Check-in cut-off. Defaults to 10:00 PM, and an admin can move it
+          either way — later to keep check-in open, earlier to close it off. */}
+      <div className="mb-4">
+        <label
+          className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted"
+          htmlFor="menu-cutoff"
+        >
+          <Clock className="size-3.5" aria-hidden />
+          Check-in closes at (evening before)
+        </label>
+        <div className="flex items-center gap-2">
+          <input
+            id="menu-cutoff"
+            type="time"
+            value={cutoffTime}
+            onChange={(e) => setCutoffTime(e.target.value || DEFAULT_CUTOFF_TIME)}
+            disabled={busy}
+            className="h-10 rounded-xl border border-border bg-transparent px-3 text-sm outline-none transition focus:ring-2 focus:ring-accent/40"
+          />
+          {cutoffTime !== DEFAULT_CUTOFF_TIME && (
+            <button
+              type="button"
+              onClick={() => setCutoffTime(DEFAULT_CUTOFF_TIME)}
+              disabled={busy}
+              className="h-9 rounded-xl border border-border px-3 text-xs font-medium text-muted transition hover:bg-surface-2 disabled:opacity-50"
+            >
+              Reset to 10:00 PM
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* Dish list */}
       <div className="space-y-3">
@@ -313,14 +356,14 @@ export default function AdminLunch() {
     load();
   }, [load]);
 
-  const handleCreate = async (date, dishes) => {
-    await createMenu(date, dishes);
+  const handleCreate = async (date, dishes, cutoffTime) => {
+    await createMenu(date, dishes, cutoffTime);
     setShowForm(false);
     await load();
   };
 
-  const handleUpdate = async (menuId, dishes) => {
-    await updateMenu(menuId, dishes);
+  const handleUpdate = async (menuId, dishes, cutoffTime) => {
+    await updateMenu(menuId, { dishes, cutoffTime });
     setEditTarget(null);
     await load();
   };
