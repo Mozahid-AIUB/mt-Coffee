@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { X } from "lucide-react-native";
 
+import OrderProgress from "./OrderProgress";
 import StatusBadge from "./StatusBadge";
 import { useTheme } from "../theme/useTheme";
+import * as haptics from "../utils/haptics";
 
 /**
  * One of the user's own orders. Only a PENDING order can be cancelled: once
@@ -63,11 +65,19 @@ export default function OrderRow({ order, onCancel }) {
         <Text style={[styles.time, { color: c.muted, fontSize: c.fontSize.xs }]}>
           {placedAt}
         </Text>
+
+        {/* Only while it is still moving; a finished order needs no track */}
+        {(order.status === "PENDING" || order.status === "PREPARING") && (
+          <OrderProgress status={order.status} />
+        )}
       </View>
 
       {cancellable && (
         <Pressable
-          onPress={() => onCancel(order)}
+          onPress={() => {
+            haptics.warned();
+            onCancel(order);
+          }}
           accessibilityRole="button"
           accessibilityLabel={`Cancel ${order.itemName}`}
           hitSlop={8}
@@ -86,7 +96,7 @@ export default function OrderRow({ order, onCancel }) {
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     borderWidth: 1,
     padding: 13,
     gap: 10,

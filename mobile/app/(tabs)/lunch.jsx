@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Check, Clock, LogIn, LogOut } from "lucide-react-native";
+import { Check, ChefHat, Clock, LogIn, LogOut, WifiOff } from "lucide-react-native";
 
 import Button from "../../src/components/Button";
+import CheckedInBanner from "../../src/components/CheckedInBanner";
 import Screen, { ScreenLoader, ScreenMessage } from "../../src/components/Screen";
 import { useToast } from "../../src/components/Toast";
 import { cancelCheckin, checkin, getWeek } from "../../src/api/lunchApi";
+import { useConfirmExit } from "../../src/hooks/useConfirmExit";
 import { useNow } from "../../src/hooks/useNow";
 import { useTheme } from "../../src/theme/useTheme";
 import { formatCountdown } from "../../src/utils/dhaka";
 import { popupConfirm, popupError } from "../../src/utils/popup";
+import * as haptics from "../../src/utils/haptics";
 
 /** One dish, selectable. The chosen one is sent with the check-in. */
 function DishOption({ dish, selected, onSelect, disabled }) {
@@ -17,7 +20,10 @@ function DishOption({ dish, selected, onSelect, disabled }) {
 
   return (
     <Pressable
-      onPress={() => onSelect(dish.id)}
+      onPress={() => {
+        haptics.tapped();
+        onSelect(dish.id);
+      }}
       disabled={disabled}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected, disabled }}
@@ -67,6 +73,9 @@ export default function Lunch() {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  // This is the first screen, so Android's back would close the app
+  useConfirmExit(() => toast("Press back again to exit"));
+
   const checkedIn = menu?.myCheckin ?? null;
   const closed = menu?.cutoffAt ? now >= Date.parse(menu.cutoffAt) : false;
 
@@ -110,9 +119,11 @@ export default function Lunch() {
     setBusy(true);
     try {
       await checkin(menu.id, selectedDishId);
+      haptics.succeeded();
       toast("Checked in — you will have lunch tomorrow");
       await load();
     } catch (e) {
+      haptics.failed();
       popupError(
         "Could not check in",
         e.response?.data?.message || "Please try again."
@@ -133,9 +144,11 @@ export default function Lunch() {
     setBusy(true);
     try {
       await cancelCheckin(menu.id);
+      haptics.succeeded();
       toast("Check-in cancelled");
       await load();
     } catch (e) {
+      haptics.failed();
       popupError(
         "Could not cancel",
         e.response?.data?.message || "Please try again."
@@ -146,10 +159,25 @@ export default function Lunch() {
   };
 
   const body = () => {
-    if (error) return <ScreenMessage message={error} onRetry={load} />;
+    if (error) {
+      return (
+        <ScreenMessage
+          icon={WifiOff}
+          message="Could not load the menu"
+          hint={error}
+          onRetry={load}
+        />
+      );
+    }
     if (menu === undefined) return <ScreenLoader />;
     if (menu === null) {
-      return <ScreenMessage message={message || "No menu published yet."} />;
+      return (
+        <ScreenMessage
+          icon={ChefHat}
+          message="No menu yet"
+          hint={message || "The kitchen has not decided on tomorrow. Check back a little later."}
+        />
+      );
     }
 
     const menuDate = new Date(menu.date).toLocaleDateString("en-GB", {
@@ -186,19 +214,8 @@ export default function Lunch() {
         </View>
 
         {checkedIn ? (
-          <View
-            style={[
-              styles.confirmed,
-              { backgroundColor: `${c.success}26`, borderRadius: c.radius.md },
-            ]}
-          >
-            <Check size={16} color={c.success} strokeWidth={3} />
-            <Text
-              style={{ color: c.success, fontSize: c.fontSize.sm, fontWeight: "600" }}
-            >
-              You are checked in
-              {checkedIn.dishName ? ` — ${checkedIn.dishName}` : ""}
-            </Text>
+          <View style={styles.bannerWrap}>
+            <CheckedInBanner dishName={checkedIn.dishName} />
           </View>
         ) : (
           <>
@@ -261,14 +278,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, padding: 18 },
   cardTitle: { fontWeight: "700" },
   cutoffRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 5 },
-  confirmed: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    marginTop: 16,
-  },
+  bannerWrap: { marginTop: 16 },
   sectionLabel: { fontWeight: "600", marginTop: 20, marginBottom: 8 },
   dishList: { gap: 8 },
   dish: {

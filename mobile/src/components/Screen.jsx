@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme } from "../theme/useTheme";
 import Button from "./Button";
+import ScreenHeader from "./ScreenHeader";
 
 /**
  * The frame every screen sits in: background, horizontal gutter, safe-area
@@ -25,11 +26,14 @@ export default function Screen({
   onRefresh,
   refreshing = false,
   scroll = true,
+  // Signed-in screens show the greeting and the sign-out button; the auth
+  // screens do not have a user yet
+  header = true,
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
 
-  const header = (title || subtitle) && (
+  const heading = (title || subtitle) && (
     <View style={styles.header}>
       {title && (
         <Text style={[styles.title, { color: c.fg, fontSize: c.fontSize.xxl }]}>
@@ -47,7 +51,8 @@ export default function Screen({
   if (!scroll) {
     return (
       <View style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top }]}>
-        {header}
+        {header && <ScreenHeader />}
+        {heading}
         {children}
       </View>
     );
@@ -72,7 +77,8 @@ export default function Screen({
         ) : undefined
       }
     >
-      {header}
+      {header && <ScreenHeader />}
+      {heading}
       {children}
     </ScrollView>
   );
@@ -92,7 +98,13 @@ export function ScreenLoader() {
  * Empty and error states. A failed request gets a retry button, because the
  * usual cause on a phone is a dropped connection and the fix is to try again.
  */
-export function ScreenMessage({ message, onRetry, retryLabel = "Try again" }) {
+export function ScreenMessage({
+  message,
+  hint,
+  icon: Icon,
+  onRetry,
+  retryLabel = "Try again",
+}) {
   const c = useTheme();
 
   return (
@@ -106,14 +118,36 @@ export function ScreenMessage({ message, onRetry, retryLabel = "Try again" }) {
         },
       ]}
     >
+      {Icon && (
+        <View
+          style={[
+            styles.messageIcon,
+            { backgroundColor: `${onRetry ? c.danger : c.muted}14` },
+          ]}
+        >
+          <Icon size={24} color={onRetry ? c.danger : c.muted} />
+        </View>
+      )}
+
       <Text
         style={[
           styles.messageText,
-          { color: onRetry ? c.danger : c.muted, fontSize: c.fontSize.sm },
+          { color: onRetry ? c.danger : c.fg, fontSize: c.fontSize.base, fontWeight: "600" },
         ]}
       >
         {message}
       </Text>
+
+      {hint ? (
+        <Text
+          style={[
+            styles.messageText,
+            { color: c.muted, fontSize: c.fontSize.sm, marginTop: 5 },
+          ]}
+        >
+          {hint}
+        </Text>
+      ) : null}
       {onRetry && (
         <Button variant="secondary" onPress={onRetry} style={styles.retry}>
           {retryLabel}
@@ -148,8 +182,16 @@ const styles = StyleSheet.create({
   },
   message: {
     borderWidth: 1,
-    padding: 24,
+    padding: 28,
     alignItems: "center",
+  },
+  messageIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
   },
   messageText: {
     textAlign: "center",

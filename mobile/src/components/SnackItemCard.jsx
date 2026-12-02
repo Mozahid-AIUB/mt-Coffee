@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ChevronDown, Coffee, CupSoda, Minus, Plus, Send } from "lucide-react-native";
 
 import Button from "./Button";
 import { useTheme } from "../theme/useTheme";
+import { getPrefs, setPref } from "../utils/prefs";
+import * as haptics from "../utils/haptics";
 
 const MAX_QUANTITY = 5;
 
@@ -40,7 +42,10 @@ function OptionPicker({ option, value, onChange, disabled }) {
           return (
             <Pressable
               key={choice}
-              onPress={() => onChange(option.key, choice)}
+              onPress={() => {
+                haptics.tapped();
+                onChange(option.key, choice);
+              }}
               disabled={disabled}
               accessibilityRole="radio"
               accessibilityState={{ checked: selected, disabled }}
@@ -76,7 +81,10 @@ function QuantityControl({ quantity, onChange, disabled }) {
 
   const Step = ({ icon: Icon, to, label, off }) => (
     <Pressable
-      onPress={() => onChange(to)}
+      onPress={() => {
+        haptics.tapped();
+        onChange(to);
+      }}
       disabled={disabled || off}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -128,6 +136,17 @@ export default function SnackItemCard({ item, serviceOpen, onOrder }) {
   );
   const [quantity, setQuantity] = useState(1);
   const [location, setLocation] = useState("");
+
+  // Prefill the desk from the last order: most people sit in the same place
+  useEffect(() => {
+    let cancelled = false;
+    getPrefs().then((prefs) => {
+      if (!cancelled && prefs.lastLocation) setLocation(prefs.lastLocation);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [note, setNote] = useState("");
   const [locationError, setLocationError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -136,6 +155,7 @@ export default function SnackItemCard({ item, serviceOpen, onOrder }) {
 
   const submit = async () => {
     if (!location.trim()) {
+      haptics.warned();
       setLocationError("Please enter your desk or room");
       return;
     }
@@ -149,9 +169,12 @@ export default function SnackItemCard({ item, serviceOpen, onOrder }) {
         location: location.trim(),
         note: note.trim(),
       });
-      // Reset so the card is ready for the next order
+
+      // Remember the desk for next time, but not the note: that one is
+      // specific to the order just placed
+      await setPref("lastLocation", location.trim());
+
       setQuantity(1);
-      setLocation("");
       setNote("");
       setLocationError("");
       setExpanded(false);
@@ -168,7 +191,11 @@ export default function SnackItemCard({ item, serviceOpen, onOrder }) {
       ]}
     >
       <Pressable
-        onPress={() => !unavailable && setExpanded((v) => !v)}
+        onPress={() => {
+          if (unavailable) return;
+          haptics.tapped();
+          setExpanded((v) => !v);
+        }}
         disabled={unavailable}
         accessibilityRole="button"
         accessibilityState={{ expanded, disabled: unavailable }}

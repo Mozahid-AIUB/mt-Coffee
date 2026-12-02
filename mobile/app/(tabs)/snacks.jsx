@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Clock } from "lucide-react-native";
+import { Clock, CupSoda, WifiOff } from "lucide-react-native";
 
 import Screen, { ScreenLoader, ScreenMessage } from "../../src/components/Screen";
 import SnackItemCard from "../../src/components/SnackItemCard";
@@ -139,11 +139,20 @@ export default function Snacks() {
       </View>
 
       {error ? (
-        <ScreenMessage message={error} onRetry={load} />
+        <ScreenMessage
+          icon={WifiOff}
+          message="Could not load snacks"
+          hint={error}
+          onRetry={load}
+        />
       ) : !items ? (
         <ScreenLoader />
       ) : items.length === 0 ? (
-        <ScreenMessage message="Nothing is available to order right now." />
+        <ScreenMessage
+          icon={CupSoda}
+          message="Nothing on the menu"
+          hint="Tea and coffee will show up here once they are available."
+        />
       ) : (
         <View style={styles.items}>
           {items.map((item) => (

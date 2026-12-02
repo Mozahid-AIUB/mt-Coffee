@@ -65,6 +65,9 @@ export default function Register() {
         "Registration successful!",
         "You can now login with your credentials."
       );
+      // Back to login with the stack cleared: registering is finished,
+      // so there is nothing to go back to
+      router.dismissAll?.();
       router.replace("/(auth)/login");
     } catch (e) {
       const status = e.response?.status;
@@ -99,13 +102,10 @@ export default function Register() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 32 },
+          { paddingTop: 16, paddingBottom: insets.bottom + 32 },
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={[styles.title, { color: c.fg, fontSize: c.fontSize.xxl }]}>
-          Create account
-        </Text>
         <Text style={[styles.subtitle, { color: c.muted, fontSize: c.fontSize.sm }]}>
           Join Manush Tech Lunch &amp; Snacks
         </Text>
@@ -233,7 +233,12 @@ export default function Register() {
             Already have an account?{" "}
           </Text>
           <Pressable
-            onPress={() => router.replace("/(auth)/login")}
+            onPress={() => {
+              // The header's back arrow does the same; this keeps the stack
+              // from growing if someone bounces between the two screens
+              if (router.canGoBack()) router.back();
+              else router.replace("/(auth)/login");
+            }}
             disabled={isSubmitting}
             accessibilityRole="link"
             hitSlop={8}
@@ -253,7 +258,6 @@ export default function Register() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: 16 },
-  title: { fontWeight: "700", letterSpacing: -0.5 },
   subtitle: { marginTop: 4, marginBottom: 24 },
   banner: { paddingHorizontal: 14, paddingVertical: 11, marginBottom: 16 },
   bannerText: { fontWeight: "500" },
