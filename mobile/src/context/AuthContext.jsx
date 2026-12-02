@@ -64,6 +64,27 @@ export function AuthProvider({ children }) {
     await persistUser(null);
   }, [persistUser]);
 
+  // Saves the change, then stores what the server actually recorded rather
+  // than what was sent, so the screens cannot drift from the database
+  const updateProfile = useCallback(
+    async (changes) => {
+      const updated = await authApi.updateProfile(changes);
+      await persistUser(updated);
+      return updated;
+    },
+    [persistUser]
+  );
+
+  // Changing the password revokes every refresh token, this device's
+  // included, so the session cannot continue
+  const changePassword = useCallback(
+    async (passwords) => {
+      await authApi.changePassword(passwords);
+      await persistUser(null);
+    },
+    [persistUser]
+  );
+
   // Called by the axios interceptor when a refresh fails, which means the
   // refresh token is expired or revoked and the session cannot be saved.
   // The tokens are already cleared by then; this drops the user with them.
@@ -99,11 +120,17 @@ export function AuthProvider({ children }) {
           return;
         }
 
-        // Trust the stored user so the app opens straight away, then confirm
-        // the session in the background. A failed /auth/me after a failed
-        // refresh reaches endSession through the interceptor.
+        // Trust the stored user so the app opens straight away, then
+        // refresh it in the background: /auth/me is the database's copy, so
+        // a name changed on another device shows up here. A failure after a
+        // failed refresh reaches endSession through the interceptor.
         setUser(storedUser);
-        authApi.getMe().catch(() => {});
+        authApi
+          .getMe()
+          .then((fresh) => {
+            if (!cancelled && fresh) void persistUser(fresh);
+          })
+          .catch(() => {});
       } finally {
         if (!cancelled) setRestoring(false);
       }
@@ -112,7 +139,8 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+    // persistUser is stable; the restored ref keeps this to one run anyway
+  }, [persistUser]);
 
   const value = useMemo(
     () => ({
@@ -121,8 +149,10 @@ export function AuthProvider({ children }) {
       isAdmin: roleIsAdmin(user),
       signIn,
       signOut,
+      updateProfile,
+      changePassword,
     }),
-    [user, restoring, signIn, signOut]
+    [user, restoring, signIn, signOut, updateProfile, changePassword]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

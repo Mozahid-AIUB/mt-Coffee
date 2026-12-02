@@ -10,6 +10,20 @@ export const COMPANY_DOMAIN = (
   "manush.tech"
 ).toLowerCase();
 
+// The server enforces the same rule in ChangePasswordDto and the
+// registration DTO; keeping one copy here stops them drifting apart.
+const STRONG_PASSWORD =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+
+const PASSWORD_MESSAGE =
+  "Password must be 8+ characters with uppercase, lowercase, number and special character";
+
+const fullNameField = z
+  .string()
+  .trim()
+  .min(1, "Full name is required")
+  .regex(/^[\p{L}\p{M} ]{3,60}$/u, "Full name must be 3 to 60 letters");
+
 const emailField = z
   .string()
   .trim()
@@ -28,11 +42,7 @@ export const loginSchema = z.object({
 
 export const registerSchema = z
   .object({
-    fullName: z
-      .string()
-      .trim()
-      .min(1, "Full name is required")
-      .regex(/^[\p{L}\p{M} ]{3,60}$/u, "Full name must be 3 to 60 letters"),
+    fullName: fullNameField,
     employeeId: z
       .string()
       .trim()
@@ -47,13 +57,35 @@ export const registerSchema = z
     password: z
       .string()
       .min(1, "Password is required")
-      .regex(
-        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/,
-        "Password must be 8+ characters with uppercase, lowercase, number and special character"
-      ),
+      .regex(STRONG_PASSWORD, PASSWORD_MESSAGE),
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((d) => d.password === d.confirmPassword, {
     message: "Passwords do not match",
     path: ["confirmPassword"],
+  });
+
+// Editing the profile. Only the fields PATCH /auth/me accepts: email and
+// employee ID identify the account at sign-in and stay with an admin.
+export const profileSchema = z.object({
+  fullName: fullNameField,
+});
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Your current password is required"),
+    newPassword: z
+      .string()
+      .min(1, "A new password is required")
+      .regex(STRONG_PASSWORD, PASSWORD_MESSAGE),
+    confirmPassword: z.string().min(1, "Please confirm your new password"),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  })
+  // The server rejects this too; catching it here saves a round trip
+  .refine((d) => d.newPassword !== d.currentPassword, {
+    message: "Your new password must be different",
+    path: ["newPassword"],
   });

@@ -1,25 +1,35 @@
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Constants from "expo-constants";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Bell,
   Building2,
   Hash,
+  KeyRound,
+  Lock,
   LogOut,
   Mail,
   Moon,
-  Phone,
+  Pencil,
+  ShieldCheck,
+  User,
   Vibrate,
 } from "lucide-react-native";
 
+import ControlledInput from "../../src/components/ControlledInput";
+import FormSheet from "../../src/components/FormSheet";
 import Screen from "../../src/components/Screen";
 import SettingRow from "../../src/components/SettingRow";
 import { useToast } from "../../src/components/Toast";
 import { useAuth } from "../../src/context/AuthContext";
 import { useTheme } from "../../src/theme/useTheme";
+import * as haptics from "../../src/utils/haptics";
 import { getPrefs, setPref } from "../../src/utils/prefs";
-import { hasPushPermission, registerForPush } from "../../src/utils/push";
 import { popupConfirm } from "../../src/utils/popup";
+import { hasPushPermission, registerForPush } from "../../src/utils/push";
+import { changePasswordSchema, profileSchema } from "../../src/utils/validators";
 
 /** The round badge with the user's initials. */
 function Avatar({ name }) {
@@ -47,9 +57,11 @@ function Section({ title, children }) {
 
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: c.muted, fontSize: c.fontSize.xs }]}>
-        {title}
-      </Text>
+      {title ? (
+        <Text style={[styles.sectionTitle, { color: c.muted, fontSize: c.fontSize.xs }]}>
+          {title}
+        </Text>
+      ) : null}
       <View
         style={[
           styles.card,
@@ -62,13 +74,36 @@ function Section({ title, children }) {
   );
 }
 
+/** Reads an API error into one sentence worth showing. */
+function messageFrom(e, fallback) {
+  if (!e.response) return "Cannot reach the server. Check your connection.";
+
+  const data = e.response.data;
+  // Validation failures arrive as { errors: { field: message } }
+  if (data?.errors) return Object.values(data.errors)[0];
+  return data?.message || fallback;
+}
+
 export default function Me() {
   const c = useTheme();
   const toast = useToast();
-  const { user, signOut, isAdmin } = useAuth();
+  const { user, signOut, isAdmin, updateProfile, changePassword } = useAuth();
 
   const [prefs, setPrefs] = useState(null);
   const [pushAllowed, setPushAllowed] = useState(false);
+
+  const [sheet, setSheet] = useState(null); // "name" | "password" | null
+  const [sheetError, setSheetError] = useState("");
+
+  const nameForm = useForm({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { fullName: "" },
+  });
+
+  const passwordForm = useForm({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +151,51 @@ export default function Me() {
     [update, toast]
   );
 
+  const openNameSheet = () => {
+    nameForm.reset({ fullName: user?.fullName ?? "" });
+    setSheetError("");
+    setSheet("name");
+  };
+
+  const openPasswordSheet = () => {
+    passwordForm.reset();
+    setSheetError("");
+    setSheet("password");
+  };
+
+  const closeSheet = () => {
+    setSheet(null);
+    setSheetError("");
+  };
+
+  const submitName = nameForm.handleSubmit(async ({ fullName }) => {
+    setSheetError("");
+    try {
+      await updateProfile({ fullName });
+      haptics.succeeded();
+      toast("Name updated");
+      closeSheet();
+    } catch (e) {
+      haptics.failed();
+      setSheetError(messageFrom(e, "Could not update your name."));
+    }
+  });
+
+  // Every session ends on success, so the app returns to login on its own
+  const submitPassword = passwordForm.handleSubmit(
+    async ({ currentPassword, newPassword }) => {
+      setSheetError("");
+      try {
+        await changePassword({ currentPassword, newPassword });
+        haptics.succeeded();
+        closeSheet();
+      } catch (e) {
+        haptics.failed();
+        setSheetError(messageFrom(e, "Could not change your password."));
+      }
+    }
+  );
+
   const handleSignOut = async () => {
     const ok = await popupConfirm(
       "Sign out?",
@@ -126,6 +206,7 @@ export default function Me() {
   };
 
   const version = Constants.expoConfig?.version ?? "1.0.0";
+  const busy = nameForm.formState.isSubmitting || passwordForm.formState.isSubmitting;
 
   return (
     <Screen header={false}>
@@ -147,9 +228,22 @@ export default function Me() {
       </View>
 
       <Section title="ACCOUNT">
+        <SettingRow
+          icon={Pencil}
+          label="Full name"
+          value={user?.fullName}
+          onPress={openNameSheet}
+        />
+        {/* Email and employee ID identify the account at sign-in, so they
+            are an admin's to change, not the user's */}
         <SettingRow icon={Mail} label="Email" value={user?.email} />
         <SettingRow icon={Hash} label="Employee ID" value={user?.employeeId} />
-        <SettingRow icon={Phone} label="Phone" value={user?.phone} last />
+        <SettingRow
+          icon={KeyRound}
+          label="Change password"
+          onPress={openPasswordSheet}
+          last
+        />
       </Section>
 
       <Section title="PREFERENCES">
@@ -187,9 +281,81 @@ export default function Me() {
         <SettingRow icon={Building2} label="Manush Tech" value={`Version ${version}`} last />
       </Section>
 
-      <Section title=" ">
+      <Section>
         <SettingRow icon={LogOut} label="Sign out" onPress={handleSignOut} danger last />
       </Section>
+
+      <FormSheet
+        visible={sheet === "name"}
+        title="Full name"
+        subtitle="This is the name on the lunch report."
+        onClose={closeSheet}
+        onSubmit={submitName}
+        submitLabel="Save"
+        submitting={nameForm.formState.isSubmitting}
+        error={sheetError}
+      >
+        <ControlledInput
+          control={nameForm.control}
+          name="fullName"
+          label="Full name"
+          icon={User}
+          placeholder="Your full name"
+          autoComplete="name"
+          returnKeyType="done"
+          onSubmitEditing={submitName}
+          editable={!busy}
+        />
+      </FormSheet>
+
+      <FormSheet
+        visible={sheet === "password"}
+        title="Change password"
+        subtitle="You will be signed out of every device afterwards."
+        onClose={closeSheet}
+        onSubmit={submitPassword}
+        submitLabel="Change password"
+        submitting={passwordForm.formState.isSubmitting}
+        error={sheetError}
+      >
+        <ControlledInput
+          control={passwordForm.control}
+          name="currentPassword"
+          label="Current password"
+          icon={Lock}
+          placeholder="Your current password"
+          secure
+          autoCapitalize="none"
+          autoComplete="current-password"
+          editable={!busy}
+          style={styles.field}
+        />
+        <ControlledInput
+          control={passwordForm.control}
+          name="newPassword"
+          label="New password"
+          icon={KeyRound}
+          placeholder="Create a strong password"
+          secure
+          autoCapitalize="none"
+          autoComplete="new-password"
+          editable={!busy}
+          style={styles.field}
+        />
+        <ControlledInput
+          control={passwordForm.control}
+          name="confirmPassword"
+          label="Confirm new password"
+          icon={ShieldCheck}
+          placeholder="Re-enter the new password"
+          secure
+          autoCapitalize="none"
+          autoComplete="new-password"
+          returnKeyType="go"
+          onSubmitEditing={submitPassword}
+          editable={!busy}
+        />
+      </FormSheet>
     </Screen>
   );
 }
@@ -210,4 +376,5 @@ const styles = StyleSheet.create({
   section: { marginBottom: 22 },
   sectionTitle: { fontWeight: "700", letterSpacing: 0.7, marginBottom: 7, marginLeft: 4 },
   card: { borderWidth: 1, overflow: "hidden" },
+  field: { marginBottom: 14 },
 });
