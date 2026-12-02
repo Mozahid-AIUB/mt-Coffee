@@ -9,6 +9,7 @@ import { RegistrationAuthController } from './RegistrationAuth.controller';
 import { LoginAuthService } from './LoginAuth.service';
 import { LoginAuthController } from './LoginAuth.controller';
 import { MeAuthController } from './MeAuth.controller';
+import { MeAuthService } from './MeAuth.service';
 
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { RolesGuard } from './roles.guard';
@@ -37,6 +38,7 @@ import { RolesGuard } from './roles.guard';
   providers: [
     AuthService,
     LoginAuthService,
+    MeAuthService,
     JwtStrategy,
     RolesGuard
   ],
