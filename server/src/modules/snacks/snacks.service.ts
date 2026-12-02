@@ -225,6 +225,8 @@ async createSnackOrder(
             title: 'New Snack Order',
             body: `${snackOrder.quantity} x ${snackOrder.itemName} - ${snackOrder.location}`,
             data: {
+              // The app routes on type, so a tap opens the order queue
+              type: 'snack-order',
               orderId: snackOrder.id,
             },
           });

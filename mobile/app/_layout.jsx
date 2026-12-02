@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "../src/context/AuthContext";
+import { onNotificationTapped } from "../src/utils/push";
 import { ToastProvider } from "../src/components/Toast";
 import { ScreenLoader } from "../src/components/Screen";
 import { useTheme } from "../src/theme/useTheme";
@@ -51,11 +52,37 @@ function useProtectedRoutes() {
   }, [user, restoring, isAdmin, segments, router]);
 }
 
+/**
+ * Opens the screen a notification is about.
+ *
+ * A reminder is useless if it drops you on whatever screen you had open
+ * last: the tap has to land where the thing it is about lives.
+ */
+function useNotificationRouting() {
+  const { user, isAdmin, restoring } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    // Routing before the session is known would send a signed-out user
+    // into a screen the layout immediately bounces them out of
+    if (restoring || !user) return;
+
+    return onNotificationTapped((data) => {
+      if (data.type === "lunch-reminder") {
+        router.navigate("/(tabs)/lunch");
+      } else if (data.type === "snack-order" && isAdmin) {
+        router.navigate("/(admin)/orders");
+      }
+    });
+  }, [restoring, user, isAdmin, router]);
+}
+
 function RootNavigator() {
   const { restoring } = useAuth();
   const c = useTheme();
 
   useProtectedRoutes();
+  useNotificationRouting();
 
   if (restoring) return <ScreenLoader />;
 
