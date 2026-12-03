@@ -112,7 +112,7 @@ function EmployeeTable({ employees, search }) {
             <th className="px-4 py-3 font-semibold">Name</th>
             <th className="px-4 py-3 font-semibold">Employee ID</th>
             <th className="px-4 py-3 font-semibold">Dish</th>
-            <th className="px-4 py-3 font-semibold">Time</th>
+            <th className="px-4 py-3 font-semibold">Checked in</th>
           </tr>
         </thead>
         <tbody>
@@ -121,11 +121,18 @@ function EmployeeTable({ employees, search }) {
               <td className="px-4 py-3 font-medium">{e.fullName}</td>
               <td className="px-4 py-3 text-muted">{e.employeeId}</td>
               <td className="px-4 py-3">{e.dishName}</td>
+              {/* When they said they were coming, not when they ate.
+                  Check-in closes the evening before, so this is almost
+                  always the previous day — the date is what makes that
+                  readable. */}
               <td className="px-4 py-3 text-muted">
-                {new Date(e.checkedInAt).toLocaleTimeString("en-US", {
+                {new Date(e.checkedInAt).toLocaleString("en-GB", {
+                  day: "numeric",
+                  month: "short",
                   hour: "numeric",
                   minute: "2-digit",
                   hour12: true,
+                  timeZone: "Asia/Dhaka",
                 })}
               </td>
             </tr>
@@ -215,7 +222,11 @@ export default function AdminReports() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Lunch Report</h1>
           <p className="mt-1 text-sm text-muted">
-            See who chose what, with totals and CSV export.
+            Lunch for{" "}
+            <span className="font-semibold text-fg">
+              {relativeDayLabel(date).toLowerCase()}
+            </span>
+            {" — "}who chose what, with totals and CSV export.
           </p>
         </div>
         {report && report.total > 0 && (
@@ -317,7 +328,7 @@ export default function AdminReports() {
             {/* Employee table */}
             <div>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold">Employee Check-ins</h3>
+                <h3 className="text-sm font-semibold">Who is having lunch</h3>
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
                   <input
