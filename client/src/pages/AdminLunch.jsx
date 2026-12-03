@@ -75,11 +75,10 @@ function MenuForm({ editMenu, onSave, onCancel }) {
 
   const isEdit = !!editMenu;
 
-  // The API refuses new dishes once anybody has checked in, since replacing
-  // them would strip the choice off every check-in. The cut-off can still
-  // move, which is the whole reason to open this form in that state.
+  // Replacing the dishes clears every check-in made against the old ones,
+  // and the API notifies those people. The admin can still do it — they are
+  // the one who knows the kitchen ran out — but they should know first.
   const checkedIn = editMenu?.checkinCount ?? 0;
-  const dishesLocked = isEdit && checkedIn > 0;
 
   const changeDish = (i, field, val) => {
     setDishes((prev) => {
@@ -116,9 +115,6 @@ function MenuForm({ editMenu, onSave, onCancel }) {
         setDateErr("");
       }
     }
-    // Locked dishes are not sent, so they need no validation
-    if (dishesLocked) return ok;
-
     const names = new Set();
     const updated = dishes.map((d) => {
       let err = "";
@@ -142,8 +138,7 @@ function MenuForm({ editMenu, onSave, onCancel }) {
         description: (d.description || "").trim() || undefined,
       }));
       if (isEdit) {
-        // Sending dishes while they are locked is a guaranteed 400
-        await onSave(editMenu.id, dishesLocked ? undefined : cleanDishes, cutoffTime);
+        await onSave(editMenu.id, cleanDishes, cutoffTime);
         popupQuick("Menu updated");
       } else {
         await onSave(date, cleanDishes, cutoffTime);
@@ -232,23 +227,23 @@ function MenuForm({ editMenu, onSave, onCancel }) {
       </div>
 
       {/* Dish list */}
-      {dishesLocked && (
+      {isEdit && checkedIn > 0 && (
         <p className="mb-3 rounded-xl bg-warning/10 px-3 py-2.5 text-xs text-warning">
-          {checkedIn} {checkedIn === 1 ? "person has" : "people have"} already
-          checked in, so the dishes cannot change — it would lose what they
-          chose. You can still move the check-in time above.
+          {checkedIn} {checkedIn === 1 ? "person has" : "people have"} checked
+          in. Changing the dishes clears their choices and notifies them to
+          check in again. Changing only the time leaves them alone.
         </p>
       )}
 
       <div className="space-y-3">
         {dishes.map((d, i) => (
-          <DishRow key={i} dish={d} index={i} onChange={changeDish} onRemove={removeDish} disabled={busy || dishesLocked} />
+          <DishRow key={i} dish={d} index={i} onChange={changeDish} onRemove={removeDish} disabled={busy} />
         ))}
       </div>
       <button
         type="button"
         onClick={addDish}
-        disabled={busy || dishesLocked}
+        disabled={busy}
         className="mt-3 flex h-9 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-xs font-medium text-muted transition hover:bg-surface-2 disabled:opacity-50"
       >
         <Plus className="size-3.5" /> Add dish
@@ -266,7 +261,7 @@ function MenuForm({ editMenu, onSave, onCancel }) {
         ) : (
           <Save className="size-4" />
         )}
-        {!isEdit ? "Save Menu" : dishesLocked ? "Update check-in time" : "Update Menu"}
+        {isEdit ? "Update Menu" : "Save Menu"}
       </button>
     </motion.div>
   );
@@ -280,18 +275,11 @@ function MenuCard({ menu, now, onEdit, onDelete }) {
   const totalCheckins = menu.checkinCount ?? 0;
 
   const handleDelete = async () => {
-    // The API refuses this, so say so here rather than after a failed call
-    if (totalCheckins > 0) {
-      await popupError(
-        "This menu cannot be deleted",
-        `${totalCheckins} ${totalCheckins === 1 ? "person has" : "people have"} already checked in for ${dayNameOf(menu.date)}. Deleting it would lose their choices. You can still change when check-in closes.`
-      );
-      return;
-    }
-
     const ok = await popupConfirm(
       "Delete this menu?",
-      `${dayNameOf(menu.date)}, ${formatDate(menu.date)}`,
+      totalCheckins > 0
+        ? `${totalCheckins} ${totalCheckins === 1 ? "person has" : "people have"} checked in for ${dayNameOf(menu.date)}. Their check-ins will be cancelled and they will be notified.`
+        : `${dayNameOf(menu.date)}, ${formatDate(menu.date)}`,
       "Yes, delete"
     );
     if (!ok) return;
@@ -341,9 +329,8 @@ function MenuCard({ menu, now, onEdit, onDelete }) {
       </ul>
 
       {totalCheckins > 0 && (
-        <p className="mt-2 rounded-xl bg-warning/10 px-3 py-2 text-xs text-warning">
-          {totalCheckins} {totalCheckins === 1 ? "person has" : "people have"} checked
-          in. The dishes are locked — only the check-in time can change.
+        <p className="mt-2 rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
+          {totalCheckins} {totalCheckins === 1 ? "person has" : "people have"} checked in
         </p>
       )}
 
