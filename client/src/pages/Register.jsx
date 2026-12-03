@@ -8,7 +8,7 @@ import Button from "../components/Button";
 import PasswordStrength from "../components/PasswordStrength";
 import { registerSchema, COMPANY_DOMAIN } from "../utils/validators";
 
-import { popupSuccess, popupQuick } from "../utils/popup";
+import { popupSuccess } from "../utils/popup";
 import api from "../api/axios";
 
 
