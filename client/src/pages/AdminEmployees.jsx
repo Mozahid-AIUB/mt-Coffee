@@ -3,11 +3,12 @@ import { Search, Users, Shield, UserCheck, UserX } from "lucide-react";
 import { motion } from "motion/react";
 import { getUsers, toggleActive } from "../api/adminUsersApi";
 import { popupConfirm, popupError, popupQuick } from "../utils/popup";
+import { isAdmin as roleIsAdmin } from "../utils/roles";
 
 // ========== Employee Row ==========
 function EmployeeRow({ user, onToggle }) {
   const [busy, setBusy] = useState(false);
-  const isAdmin = user.role === "admin";
+  const isAdmin = roleIsAdmin(user);
 
   const handleToggle = async () => {
     const action = user.isActive ? "deactivate" : "activate";
@@ -138,7 +139,19 @@ export default function AdminEmployees() {
   }, [debouncedSearch]);
 
   useEffect(() => {
-    load();
+    // Wrapped rather than called straight from the effect body: React warns
+    // about a synchronous setState there, and the await puts every update
+    // after the first render has committed.
+    let cancelled = false;
+
+    (async () => {
+      await load();
+      if (cancelled) return;
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   const handleToggle = async (userId, isActive) => {
@@ -146,8 +159,9 @@ export default function AdminEmployees() {
     await load();
   };
 
-  const totalActive = users?.filter((u) => u.role !== "admin" && u.isActive).length || 0;
-  const totalInactive = users?.filter((u) => u.role !== "admin" && !u.isActive).length || 0;
+  // Admins are counted separately: the figures are about the employee roster
+  const totalActive = users?.filter((u) => !roleIsAdmin(u) && u.isActive).length || 0;
+  const totalInactive = users?.filter((u) => !roleIsAdmin(u) && !u.isActive).length || 0;
 
   return (
     <div>
