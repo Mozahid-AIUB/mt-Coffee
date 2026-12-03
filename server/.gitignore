@@ -4,3 +4,4 @@ dist/
 *.zip
 *.tsbuildinfo
 server/prisma/schema.backup.prisma
+*firebase-adminsdk*.json
