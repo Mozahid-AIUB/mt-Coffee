@@ -6,7 +6,20 @@
  * changed because employees have already checked in." — is the one worth
  * reading, and it lives in the response body.
  */
+// The error an axios interceptor rejects with after a failed refresh is
+// the refresh call's own, so its URL is what identifies this case.
+function isExpiredSession(error) {
+  return Boolean(error?.config?.url?.includes("/auth/refresh"));
+}
+
 export function apiErrorMessage(error, fallback = "Something went wrong. Please try again.") {
+  // A 401 that survived the interceptor means the refresh failed too, so
+  // the session is over and the app is already on its way to login. Saying
+  // "cannot reach the server" there is simply wrong.
+  if (error?.response?.status === 401 || isExpiredSession(error)) {
+    return "Your session has expired. Please sign in again.";
+  }
+
   // No response at all: the request never reached the server
   if (!error?.response) {
     return "Cannot reach the server. Check your connection and try again.";
