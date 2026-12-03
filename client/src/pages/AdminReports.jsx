@@ -60,7 +60,9 @@ function DishBarChart({ perDish, total }) {
                   {d.name}
                 </span>
                 <span className="shrink-0 text-muted">
-                  <span className="font-semibold text-fg">{d.count}</span>
+                  <span className={d.count > 0 ? "font-semibold text-fg" : ""}>
+                    {d.count}
+                  </span>
                   {" · "}
                   {share}%
                 </span>
@@ -313,7 +315,7 @@ export default function AdminReports() {
             {/* Summary cards */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <SummaryCard icon={Users} label="Total check-ins" value={report.total} color="bg-accent/15 text-accent" />
-              <SummaryCard icon={ChefHat} label="Dishes on the menu" value={report.perDish.length} color="bg-success/15 text-success" />
+              <SummaryCard icon={ChefHat} label="Dishes on the menu" value={report.menuDishCount || report.perDish.length} color="bg-success/15 text-success" />
               <SummaryCard
                 icon={TrendingUp}
                 label="Most ordered"
