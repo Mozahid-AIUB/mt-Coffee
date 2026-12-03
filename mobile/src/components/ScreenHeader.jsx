@@ -5,7 +5,6 @@ import {
   CloudDrizzle,
   CloudFog,
   CloudSun,
-  LogOut,
   Moon,
   Snowflake,
   Sun,
@@ -17,7 +16,6 @@ import { getDhakaWeather } from "../api/weatherApi";
 import { useAuth } from "../context/AuthContext";
 import { useNow } from "../hooks/useNow";
 import { useTheme } from "../theme/useTheme";
-import { popupConfirm } from "../utils/popup";
 
 // Dhaka is UTC+6 all year
 const DHAKA_OFFSET = 6 * 60 * 60 * 1000;
@@ -80,14 +78,14 @@ function firstNameOf(user) {
 
 /**
  * The top of every signed-in screen: who is signed in, what time of day it
- * is, and the way out.
+ * is, and the weather outside.
  *
- * Sign-out lives here rather than on one screen, because an employee who
- * only ever opens the lunch tab still has to be able to leave.
+ * Sign-out is not here: it lives in the Me tab, where account actions
+ * belong and where a stray tap cannot reach it.
  */
 export default function ScreenHeader() {
   const c = useTheme();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   // Re-renders on the hour boundary without a timer per screen
   const now = useNow(60000);
   const weather = useWeather();
@@ -96,13 +94,17 @@ export default function ScreenHeader() {
   const name = firstNameOf(user);
   const WeatherIcon = weather ? WEATHER_ICON[weather.kind] ?? Cloud : null;
 
-  const handleSignOut = async () => {
-    const ok = await popupConfirm("Sign out?", user?.email, "Sign out");
-    if (ok) await signOut();
-  };
-
   return (
-    <View style={styles.row}>
+    <View
+      style={[
+        styles.row,
+        {
+          backgroundColor: c.surface,
+          borderColor: c.border,
+          borderRadius: c.radius.pill,
+        },
+      ]}
+    >
       <View style={styles.greeting}>
         <Icon size={15} color={c.accent} />
         <Text
@@ -118,28 +120,20 @@ export default function ScreenHeader() {
 
       {weather && (
         <View
-          style={styles.weather}
+          style={[
+            styles.weather,
+            { backgroundColor: `${c.accent}14`, borderRadius: c.radius.pill },
+          ]}
           accessibilityLabel={`Dhaka, ${weather.temperature} degrees, ${weather.label}`}
         >
-          <WeatherIcon size={14} color={c.muted} />
-          <Text style={{ color: c.muted, fontSize: c.fontSize.xs }}>
+          <WeatherIcon size={13} color={c.accent} />
+          <Text
+            style={{ color: c.accent, fontSize: c.fontSize.xs, fontWeight: "600" }}
+          >
             {weather.temperature}&deg;
           </Text>
         </View>
       )}
-
-      <Pressable
-        onPress={handleSignOut}
-        accessibilityRole="button"
-        accessibilityLabel="Sign out"
-        hitSlop={10}
-        style={({ pressed }) => [
-          styles.signOut,
-          { borderRadius: c.radius.md, opacity: pressed ? 0.5 : 1 },
-        ]}
-      >
-        <LogOut size={17} color={c.muted} />
-      </Pressable>
     </View>
   );
 }
@@ -149,11 +143,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 14,
-    gap: 12,
+    gap: 10,
+    marginBottom: 18,
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 6,
+    borderWidth: 1,
   },
   greeting: { flexDirection: "row", alignItems: "center", gap: 7, flex: 1 },
   text: { flex: 1 },
-  weather: { flexDirection: "row", alignItems: "center", gap: 4 },
-  signOut: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  weather: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
 });
