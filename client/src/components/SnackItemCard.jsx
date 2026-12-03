@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Coffee, CupSoda, Send, Minus, Plus } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { apiErrorMessage } from "../utils/apiError";
 import { popupError, popupQuick } from "../utils/popup";
 
 // Pick the icon from the item name, since the database id is a UUID
@@ -111,7 +112,7 @@ export default function SnackItemCard({ item, isOpen, onOrder }) {
       setErrors({});
       setExpanded(false);
     } catch (e) {
-      popupError("Could not place order", e.message);
+      popupError("Could not place order", apiErrorMessage(e));
     } finally {
       setBusy(false);
     }

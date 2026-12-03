@@ -5,6 +5,7 @@ import { getAdminOrders, updateOrderStatus } from "../api/adminSnacksApi";
 import { useSnackOrders } from "../context/SnackOrderContext";
 import { isPushOptedOut, setPushOptOut } from "../utils/pushPrefs";
 import { todayYmd } from "../utils/dhaka";
+import { apiErrorMessage } from "../utils/apiError";
 import { popupConfirm, popupError } from "../utils/popup";
 import StatusBadge from "../components/StatusBadge";
 import { ToastContainer } from "../components/Toast";
@@ -55,7 +56,7 @@ function OrderCard({ order, onStatusChange }) {
     try {
       await onStatusChange(order.id, action.next);
     } catch (e) {
-      popupError("Could not update", e.message);
+      popupError("Could not update", apiErrorMessage(e));
     } finally {
       setBusy(false);
     }

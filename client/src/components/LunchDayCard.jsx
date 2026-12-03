@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CheckCircle2, Clock, Lock, CalendarOff } from "lucide-react";
 import Button from "./Button";
 import { formatCountdown, formatDate } from "../utils/dhaka";
+import { apiErrorMessage } from "../utils/apiError";
 import { popupConfirm, popupError, popupQuick } from "../utils/popup";
 
 export default function LunchDayCard({ day, now, isToday, onCheckin, onCancel }) {
@@ -26,7 +27,7 @@ export default function LunchDayCard({ day, now, isToday, onCheckin, onCancel })
       await onCheckin(day.menuId, selected);
       popupQuick("Saved");
     } catch (e) {
-      popupError("Could not save", e.message);
+      popupError("Could not save", apiErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -41,7 +42,7 @@ export default function LunchDayCard({ day, now, isToday, onCheckin, onCancel })
       setSelected(null);
       popupQuick("Check-in cancelled");
     } catch (e) {
-      popupError("Could not cancel", e.message);
+      popupError("Could not cancel", apiErrorMessage(e));
     } finally {
       setBusy(false);
     }

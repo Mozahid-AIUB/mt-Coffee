@@ -10,7 +10,8 @@ import {
 import { motion } from "motion/react";
 import { getReport, exportCSV } from "../api/adminLunchApi";
 import {
-  recentDays,
+  reportDays,
+  shiftYmd,
   relativeDayLabel,
   todayYmd,
 } from "../utils/dhaka";
@@ -161,9 +162,10 @@ function Skeleton() {
 export default function AdminReports() {
   // The last week of days, most recent first. A report is nearly always
   // about today or yesterday; anything older goes through the picker.
-  const quickDates = recentDays(7);
+  const quickDates = reportDays(6);
   const today = todayYmd();
 
+  // Tomorrow by default: the count the kitchen cooks to
   const [date, setDate] = useState(quickDates[0] ?? today);
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
@@ -279,7 +281,7 @@ export default function AdminReports() {
           <input
             type="date"
             value={date}
-            max={today}
+            max={shiftYmd(today, 1)}
             onChange={(e) => e.target.value && setDate(e.target.value)}
             className="h-8 rounded-xl border border-border bg-transparent px-2.5 text-xs outline-none transition focus:ring-2 focus:ring-accent/40"
           />

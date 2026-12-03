@@ -305,6 +305,10 @@ import {
                   take: 1,
                 }
               : false,
+            // How many people are in altogether. The admin screens need it
+            // to say up front that the dishes are locked, rather than
+            // letting someone type a change and refusing it on save.
+            _count: { select: { checkins: true } },
           },
         });
 
@@ -318,7 +322,7 @@ import {
 
         // Hand back one myCheckin rather than the raw relation: the clients
         // only ask "am I in, and with which dish".
-        const { checkins, ...rest } = menu;
+        const { checkins, _count, ...rest } = menu;
 
         return {
           success: true,
@@ -326,6 +330,7 @@ import {
           data: {
             ...rest,
             myCheckin: checkins?.[0] ?? null,
+            checkinCount: _count.checkins,
           },
         };
       }
