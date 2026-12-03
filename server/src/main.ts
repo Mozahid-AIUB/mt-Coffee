@@ -17,11 +17,16 @@ async function bootstrap() {
 
   app.enableCors({
     origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-      if (
-        !origin ||
-        origin === frontendUrl ||
-        /^http:\/\/localhost:\d+$/.test(origin)
-      ) {
+      // A native app sends no Origin header at all, so `!origin` is what
+      // lets the phone through. The LAN pattern is for a browser opened on
+      // another device during development.
+      const isLocalNetwork =
+        /^http:\/\/localhost:\d+$/.test(origin ?? '') ||
+        /^http:\/\/(?:127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+):\d+$/.test(
+          origin ?? '',
+        );
+
+      if (!origin || origin === frontendUrl || isLocalNetwork) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'));

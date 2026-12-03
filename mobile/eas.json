@@ -8,7 +8,7 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://10.0.2.2:4000/api"
+        "EXPO_PUBLIC_API_URL": "http://192.168.68.118:4000/api"
       }
     },
     "preview": {
@@ -17,7 +17,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging.manush.tech/api"
+        "EXPO_PUBLIC_API_URL": "http://192.168.68.118:4000/api"
       }
     },
     "production": {
