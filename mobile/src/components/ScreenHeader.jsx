@@ -5,7 +5,6 @@ import {
   CloudDrizzle,
   CloudFog,
   CloudSun,
-  LogOut,
   Moon,
   Snowflake,
   Sun,
@@ -17,7 +16,6 @@ import { getDhakaWeather } from "../api/weatherApi";
 import { useAuth } from "../context/AuthContext";
 import { useNow } from "../hooks/useNow";
 import { useTheme } from "../theme/useTheme";
-import { popupConfirm } from "../utils/popup";
 
 // Dhaka is UTC+6 all year
 const DHAKA_OFFSET = 6 * 60 * 60 * 1000;
@@ -80,14 +78,14 @@ function firstNameOf(user) {
 
 /**
  * The top of every signed-in screen: who is signed in, what time of day it
- * is, and the way out.
+ * is, and the weather outside.
  *
- * Sign-out lives here rather than on one screen, because an employee who
- * only ever opens the lunch tab still has to be able to leave.
+ * Sign-out is not here: it lives in the Me tab, where account actions
+ * belong and where a stray tap cannot reach it.
  */
 export default function ScreenHeader() {
   const c = useTheme();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   // Re-renders on the hour boundary without a timer per screen
   const now = useNow(60000);
   const weather = useWeather();
@@ -95,11 +93,6 @@ export default function ScreenHeader() {
   const { text, Icon } = greetingFor(now);
   const name = firstNameOf(user);
   const WeatherIcon = weather ? WEATHER_ICON[weather.kind] ?? Cloud : null;
-
-  const handleSignOut = async () => {
-    const ok = await popupConfirm("Sign out?", user?.email, "Sign out");
-    if (ok) await signOut();
-  };
 
   return (
     <View style={styles.row}>
@@ -127,19 +120,6 @@ export default function ScreenHeader() {
           </Text>
         </View>
       )}
-
-      <Pressable
-        onPress={handleSignOut}
-        accessibilityRole="button"
-        accessibilityLabel="Sign out"
-        hitSlop={10}
-        style={({ pressed }) => [
-          styles.signOut,
-          { borderRadius: c.radius.md, opacity: pressed ? 0.5 : 1 },
-        ]}
-      >
-        <LogOut size={17} color={c.muted} />
-      </Pressable>
     </View>
   );
 }
@@ -155,5 +135,4 @@ const styles = StyleSheet.create({
   greeting: { flexDirection: "row", alignItems: "center", gap: 7, flex: 1 },
   text: { flex: 1 },
   weather: { flexDirection: "row", alignItems: "center", gap: 4 },
-  signOut: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
 });
