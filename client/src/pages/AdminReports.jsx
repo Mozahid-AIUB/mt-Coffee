@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { Calendar, Users, ChefHat, Download, Search } from "lucide-react";
+import {
+  Calendar,
+  ChefHat,
+  Download,
+  Search,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 import { motion } from "motion/react";
 import { getReport, exportCSV } from "../api/adminLunchApi";
-import { weekDates, dayNameOf, formatDate, todayYmd } from "../utils/dhaka";
+import {
+  recentDays,
+  relativeDayLabel,
+  todayYmd,
+} from "../utils/dhaka";
 
 // ========== Summary Card ==========
 function SummaryCard({ icon: Icon, label, value, color }) {
@@ -22,26 +33,47 @@ function SummaryCard({ icon: Icon, label, value, color }) {
 }
 
 // ========== Bar Chart (plain CSS/SVG, no library) ==========
-function DishBarChart({ perDish }) {
-  const max = Math.max(...perDish.map((d) => d.count), 1);
+function DishBarChart({ perDish, total }) {
+  // Most ordered first: the kitchen reads this to know what to cook most of
+  const sorted = [...perDish].sort((a, b) => b.count - a.count);
+  const max = Math.max(...sorted.map((d) => d.count), 1);
+
   return (
     <div className="rounded-2xl border border-border bg-surface p-5 shadow-card">
       <h3 className="mb-4 text-sm font-semibold">Check-ins per Dish</h3>
-      <div className="space-y-3">
-        {perDish.map((d) => {
-          const pct = Math.round((d.count / max) * 100);
+      <div className="space-y-4">
+        {sorted.map((d, i) => {
+          // Bar length is relative to the most popular dish, so the
+          // difference between dishes is easy to see; the share is of the
+          // day's total, which is the number that gets quoted.
+          const width = Math.round((d.count / max) * 100);
+          const share = total > 0 ? Math.round((d.count / total) * 100) : 0;
+
           return (
-            <div key={d.dishId}>
-              <div className="mb-1 flex items-center justify-between text-xs">
-                <span className="font-medium">{d.name}</span>
-                <span className="text-muted">{d.count}</span>
+            <div key={d.name}>
+              <div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs">
+                <span className="truncate font-medium">
+                  {i === 0 && sorted.length > 1 && (
+                    <span className="mr-1.5 text-accent" title="Most ordered">★</span>
+                  )}
+                  {d.name}
+                </span>
+                <span className="shrink-0 text-muted">
+                  <span className="font-semibold text-fg">{d.count}</span>
+                  {" · "}
+                  {share}%
+                </span>
               </div>
-              <div className="h-6 overflow-hidden rounded-lg bg-surface-2">
+              <div className="h-7 overflow-hidden rounded-lg bg-surface-2">
                 <motion.div
                   initial={{ width: 0 }}
-                  animate={{ width: `${pct}%` }}
-                  transition={{ duration: 0.5, ease: "easeOut" }}
-                  className="h-full rounded-lg bg-linear-to-r from-accent to-accent-hover"
+                  animate={{ width: `${width}%` }}
+                  transition={{ duration: 0.5, ease: "easeOut", delay: i * 0.06 }}
+                  className={`h-full rounded-lg ${
+                    i === 0
+                      ? "bg-linear-to-r from-accent to-accent-hover"
+                      : "bg-accent/45"
+                  }`}
                 />
               </div>
             </div>
@@ -120,12 +152,12 @@ function Skeleton() {
 
 // ========== Main Page ==========
 export default function AdminReports() {
-  const dates = weekDates();
+  // The last week of days, most recent first. A report is nearly always
+  // about today or yesterday; anything older goes through the picker.
+  const quickDates = recentDays(7);
   const today = todayYmd();
-  // Default to today when it is a working day, otherwise the first day of the week
-  const defaultDate = dates.includes(today) ? today : dates[0];
 
-  const [date, setDate] = useState(defaultDate);
+  const [date, setDate] = useState(quickDates[0] ?? today);
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -144,7 +176,19 @@ export default function AdminReports() {
   }, [date]);
 
   useEffect(() => {
-    load();
+    // Wrapped rather than called straight from the effect body: React warns
+    // about a synchronous setState there, and the await puts every update
+    // after the first render has committed.
+    let cancelled = false;
+
+    (async () => {
+      await load();
+      if (cancelled) return;
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   const handleExport = async () => {
@@ -187,23 +231,48 @@ export default function AdminReports() {
         )}
       </div>
 
-      {/* Date picker, with this week's days as quick buttons */}
+      {/* Recent working days as quick buttons, and a picker for anything
+          older. A date outside the quick list gets a button of its own so
+          the selection is always visible. */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Calendar className="size-4 text-muted" aria-hidden />
-        {dates.map((d) => (
+        <Calendar className="size-4 shrink-0 text-muted" aria-hidden />
+
+        {quickDates.map((d) => (
           <button
             key={d}
             type="button"
             onClick={() => setDate(d)}
+            aria-pressed={date === d}
             className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
               date === d
                 ? "bg-accent text-accent-fg"
                 : "bg-surface-2 text-muted hover:text-fg"
             }`}
           >
-            {dayNameOf(d)} {formatDate(d)}
+            {relativeDayLabel(d)}
           </button>
         ))}
+
+        {!quickDates.includes(date) && (
+          <button
+            type="button"
+            aria-pressed
+            className="rounded-xl bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg"
+          >
+            {relativeDayLabel(date)}
+          </button>
+        )}
+
+        <label className="ml-auto flex items-center gap-2 text-xs text-muted">
+          <span className="sr-only sm:not-sr-only">Other date</span>
+          <input
+            type="date"
+            value={date}
+            max={today}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            className="h-8 rounded-xl border border-border bg-transparent px-2.5 text-xs outline-none transition focus:ring-2 focus:ring-accent/40"
+          />
+        </label>
       </div>
 
       <div className="mt-6">
@@ -223,19 +292,27 @@ export default function AdminReports() {
             </div>
             <p className="font-semibold">No check-ins yet</p>
             <p className="mt-1 text-sm text-muted">
-              {dayNameOf(date)}, {formatDate(date)} — no employees have checked in.
+              {relativeDayLabel(date)} — no employees have checked in.
             </p>
           </div>
         ) : (
           <div className="space-y-5">
             {/* Summary cards */}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <SummaryCard icon={Users} label="Total check-ins" value={report.total} color="bg-accent/15 text-accent" />
-              <SummaryCard icon={ChefHat} label="Dishes available" value={report.perDish.length} color="bg-success/15 text-success" />
+              <SummaryCard icon={ChefHat} label="Dishes on the menu" value={report.perDish.length} color="bg-success/15 text-success" />
+              <SummaryCard
+                icon={TrendingUp}
+                label="Most ordered"
+                value={
+                  [...report.perDish].sort((a, b) => b.count - a.count)[0]?.name ?? "—"
+                }
+                color="bg-warning/15 text-warning"
+              />
             </div>
 
             {/* Bar chart */}
-            <DishBarChart perDish={report.perDish} />
+            <DishBarChart perDish={report.perDish} total={report.total} />
 
             {/* Employee table */}
             <div>
