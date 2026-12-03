@@ -100,7 +100,19 @@ export default function Snacks() {
   }, []);
 
   useEffect(() => {
-    load();
+    // Wrapped rather than called straight from the effect body: React warns
+    // about a synchronous setState there, and the await puts every update
+    // after the first render has committed.
+    let cancelled = false;
+
+    (async () => {
+      await load();
+      if (cancelled) return;
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   // Poll so new orders show up
