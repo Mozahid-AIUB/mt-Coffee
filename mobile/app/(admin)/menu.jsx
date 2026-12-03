@@ -19,6 +19,7 @@ import {
   formatCountdown,
   todayYmd,
 } from "../../src/utils/dhaka";
+import { apiErrorMessage } from "../../src/utils/apiError";
 import { popupConfirm, popupError } from "../../src/utils/popup";
 
 const BLANK_DISH = { name: "", description: "" };
@@ -111,9 +112,7 @@ export default function AdminMenu() {
       setCutoffTime(cutoffTimeOf(next?.cutoffAt));
     } catch (e) {
       setError(
-        e.response
-          ? "Could not load the menu. Please try again."
-          : "Cannot reach the server. Check your connection."
+        apiErrorMessage(e)
       );
     }
   }, []);
@@ -171,7 +170,7 @@ export default function AdminMenu() {
     } catch (e) {
       popupError(
         "Could not save",
-        e.response?.data?.message || "Please try again."
+        apiErrorMessage(e)
       );
     } finally {
       setBusy(false);
@@ -189,7 +188,7 @@ export default function AdminMenu() {
     } catch (e) {
       popupError(
         "Could not update",
-        e.response?.data?.message || "Please try again."
+        apiErrorMessage(e)
       );
     } finally {
       setBusy(false);
@@ -212,7 +211,7 @@ export default function AdminMenu() {
     } catch (e) {
       popupError(
         "Could not delete",
-        e.response?.data?.message || "Please try again."
+        apiErrorMessage(e)
       );
     } finally {
       setBusy(false);

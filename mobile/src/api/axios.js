@@ -68,9 +68,14 @@ export const getRefreshToken = () => refreshToken;
 // response body instead. See LoginAuth.controller.ts on the server.
 const MOBILE_HEADERS = { "X-Client": "mobile" };
 
+// A free Render instance sleeps after 15 minutes and takes 30-60 seconds
+// to wake, so the first request of a session needs far longer than a
+// warm one. 15s was failing every cold start.
+const REQUEST_TIMEOUT_MS = 60000;
+
 const api = axios.create({
   baseURL: API_URL,
-  timeout: 15000,
+  timeout: REQUEST_TIMEOUT_MS,
   headers: MOBILE_HEADERS,
 });
 
@@ -85,7 +90,7 @@ api.interceptors.request.use((config) => {
 // failing refresh retry itself forever.
 const refreshClient = axios.create({
   baseURL: API_URL,
-  timeout: 15000,
+  timeout: REQUEST_TIMEOUT_MS,
   headers: MOBILE_HEADERS,
 });
 
