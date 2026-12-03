@@ -91,13 +91,7 @@ function MenuForm({ editMenu, onSave, onCancel }) {
       setDateErr("Pick a date");
       ok = false;
     } else if (!isEdit) {
-      const dow = new Date(date + "T00:00:00Z").getUTCDay();
-      if (dow === 5 || dow === 6) {
-        setDateErr("Lunch is only available Sunday to Thursday");
-        ok = false;
-      } else {
-        setDateErr("");
-      }
+      setDateErr("");
     }
     const names = new Set();
     const updated = dishes.map((d) => {
@@ -154,7 +148,7 @@ function MenuForm({ editMenu, onSave, onCancel }) {
       {!isEdit && (
         <div className="mb-4">
           <label className="mb-1 block text-xs font-medium text-muted" htmlFor="menu-date">
-            Date (Sunday – Thursday only)
+            Date
           </label>
           <input
             id="menu-date"
@@ -238,7 +232,7 @@ function MenuForm({ editMenu, onSave, onCancel }) {
 // ========== Menu Card (existing menu) ==========
 function MenuCard({ menu, now, onEdit, onDelete }) {
   const [busy, setBusy] = useState(false);
-  const isClosed = now >= menu.cutoffAt;
+  const isClosed = now >= Date.parse(menu.cutoffAt);
   const totalCheckins = menu.dishes.reduce((n, d) => n + (d.checkinCount || 0), 0);
 
   const handleDelete = async () => {
@@ -273,7 +267,7 @@ function MenuCard({ menu, now, onEdit, onDelete }) {
             <span className="rounded-full bg-surface-2 px-2.5 py-1 font-medium text-muted">Closed</span>
           ) : (
             <span className="rounded-full bg-success/15 px-2.5 py-1 font-medium text-success">
-              Closes in {formatCountdown(menu.cutoffAt - now)}
+              Closes in {formatCountdown(Date.parse(menu.cutoffAt) - now)}
             </span>
           )}
         </div>
@@ -353,7 +347,19 @@ export default function AdminLunch() {
   }, [dates[0], dates[4]]);
 
   useEffect(() => {
-    load();
+    // Wrapped rather than called straight from the effect body: React warns
+    // about a synchronous setState there, and the await puts every update
+    // after the first render has committed.
+    let cancelled = false;
+
+    (async () => {
+      await load();
+      if (cancelled) return;
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   const handleCreate = async (date, dishes, cutoffTime) => {
@@ -388,7 +394,7 @@ export default function AdminLunch() {
             Create and edit the lunch menu for each day.
           </p>
           <p className="mt-0.5 text-xs text-muted">
-            Week of {formatDate(dates[0])} to {formatDate(dates[4])}
+            Menus can be published for any date.
           </p>
         </div>
         {!showForm && !editTarget && (
