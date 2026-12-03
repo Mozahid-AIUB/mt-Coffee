@@ -91,6 +91,44 @@ export function formatCutoffClock(cutoffAt) {
   return formatClock(ms);
 }
 
+/**
+ * A date as a person refers to it: "Today", "Yesterday", or the weekday and
+ * date for anything further back. Relative words are what someone reaches
+ * for when picking a report, and they save reading a date to work out which
+ * day it was.
+ */
+export function relativeDayLabel(date, now = Date.now()) {
+  const ymd = toYmd(date);
+  const today = todayYmd(now);
+
+  if (ymd === today) return "Today";
+
+  const yesterday = new Date(today + "T00:00:00Z");
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+
+  if (ymd === yesterday.toISOString().slice(0, 10)) return "Yesterday";
+
+  return `${dayNameOf(ymd).slice(0, 3)} ${formatDate(ymd)}`;
+}
+
+/**
+ * The last `count` days up to and including today, most recent first.
+ *
+ * Every day, not only Sunday to Thursday: a menu can exist for any date an
+ * admin published one for, and a report nobody can reach is no report.
+ */
+export function recentDays(count = 7, now = Date.now()) {
+  const days = [];
+  const cursor = new Date(todayYmd(now) + "T00:00:00Z");
+
+  for (let i = 0; i < count; i++) {
+    days.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+
+  return days;
+}
+
 export function formatCountdown(ms) {
   const totalMin = Math.max(0, Math.floor(ms / 60000));
   const d = Math.floor(totalMin / 1440);

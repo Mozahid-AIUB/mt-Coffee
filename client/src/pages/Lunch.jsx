@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { LogIn, LogOut } from "lucide-react";
+import { Check, LogIn, LogOut } from "lucide-react";
 import { getWeek, checkin, cancelCheckin } from "../api/lunchApi";
 import { formatCutoffClock } from "../utils/dhaka";
 import { popupError, popupQuick } from "../utils/popup";
@@ -15,6 +15,7 @@ export default function Lunch() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [selectedDishId, setSelectedDishId] = useState(null);
 
   const isCheckedIn = !!menu?.myCheckin;
 
@@ -24,12 +25,33 @@ export default function Lunch() {
       setMenu(res.data);
       setMessage(res.message);
       setError("");
+
+      // Preselect, so a single-dish menu needs no tap before checking in
+      setSelectedDishId((current) => {
+        const dishes = res.data?.dishes ?? [];
+        if (current && dishes.some((d) => d.id === current)) return current;
+        return dishes[0]?.id ?? null;
+      });
     } catch {
       setError("Could not load the lunch menu. Please try again.");
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    // Wrapped rather than called straight from the effect body: React warns
+    // about a synchronous setState there, and the await puts every update
+    // after the first render has committed.
+    let cancelled = false;
+
+    (async () => {
+      await load();
+      if (cancelled) return;
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
 
   const handleCheckin = async (dishId) => {
     setBusy(true);
@@ -98,14 +120,42 @@ export default function Lunch() {
 
             {!isCheckedIn && menu.dishes.length > 0 && (
               <>
-                <p className="mt-4 mb-2 text-xs font-medium text-muted">Tomorrow&apos;s menu:</p>
-                <div className="space-y-2">
-                  {menu.dishes.map((dish) => (
-                    <div key={dish.id} className="rounded-2xl border border-border px-4 py-3">
-                      <p className="font-medium">{dish.name}</p>
-                      {dish.description && <p className="text-xs text-muted">{dish.description}</p>}
-                    </div>
-                  ))}
+                <p className="mt-4 mb-2 text-xs font-medium text-muted">Pick your dish:</p>
+                {/* One dish per check-in: the API stores a single dishId,
+                    and @@unique([userId, date]) keeps it to one row. */}
+                <div className="space-y-2" role="radiogroup" aria-label="Tomorrow's dishes">
+                  {menu.dishes.map((dish) => {
+                    const selected = dish.id === selectedDishId;
+                    return (
+                      <button
+                        key={dish.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        disabled={busy}
+                        onClick={() => setSelectedDishId(dish.id)}
+                        className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition disabled:opacity-60 ${
+                          selected
+                            ? "border-accent bg-accent/10"
+                            : "border-border hover:bg-surface-2"
+                        }`}
+                      >
+                        <span
+                          className={`grid size-5 shrink-0 place-items-center rounded-full border-2 transition ${
+                            selected ? "border-accent bg-accent" : "border-border"
+                          }`}
+                        >
+                          {selected && <Check className="size-3 text-accent-fg" strokeWidth={3} />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-medium">{dish.name}</span>
+                          {dish.description && (
+                            <span className="block text-xs text-muted">{dish.description}</span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </>
             )}
@@ -113,8 +163,8 @@ export default function Lunch() {
             <div className="mt-5 flex gap-3">
               <button
                 type="button"
-                onClick={() => handleCheckin(menu.dishes[0]?.id)}
-                disabled={busy}
+                onClick={() => handleCheckin(selectedDishId)}
+                disabled={busy || (!isCheckedIn && !selectedDishId)}
                 className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl font-semibold transition active:scale-[0.98] disabled:opacity-50 ${
                   isCheckedIn
                     ? "border-2 border-success bg-success/15 text-success"
