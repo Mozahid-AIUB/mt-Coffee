@@ -7,7 +7,7 @@ import { AuthProvider, useAuth } from "../src/context/AuthContext";
 import { onNotificationTapped } from "../src/utils/push";
 import { ToastProvider } from "../src/components/Toast";
 import { ScreenLoader } from "../src/components/Screen";
-import { useTheme } from "../src/theme/useTheme";
+import { ThemeProvider, useTheme } from "../src/theme/useTheme";
 
 /**
  * Stands in for the web client's ProtectedRoute and AdminRoute: a signed-out
@@ -97,17 +97,26 @@ function RootNavigator() {
   );
 }
 
-export default function RootLayout() {
+// Split out so it can call useTheme: the provider has to be above it
+function ThemedApp() {
   const c = useTheme();
 
   return (
+    <AuthProvider>
+      <ToastProvider>
+        <StatusBar style={c.isDark ? "light" : "dark"} />
+        <RootNavigator />
+      </ToastProvider>
+    </AuthProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <ToastProvider>
-          <StatusBar style={c.isDark ? "light" : "dark"} />
-          <RootNavigator />
-        </ToastProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <ThemedApp />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

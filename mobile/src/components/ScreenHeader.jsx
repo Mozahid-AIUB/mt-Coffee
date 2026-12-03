@@ -95,7 +95,16 @@ export default function ScreenHeader() {
   const WeatherIcon = weather ? WEATHER_ICON[weather.kind] ?? Cloud : null;
 
   return (
-    <View style={styles.row}>
+    <View
+      style={[
+        styles.row,
+        {
+          backgroundColor: c.surface,
+          borderColor: c.border,
+          borderRadius: c.radius.pill,
+        },
+      ]}
+    >
       <View style={styles.greeting}>
         <Icon size={15} color={c.accent} />
         <Text
@@ -111,11 +120,16 @@ export default function ScreenHeader() {
 
       {weather && (
         <View
-          style={styles.weather}
+          style={[
+            styles.weather,
+            { backgroundColor: `${c.accent}14`, borderRadius: c.radius.pill },
+          ]}
           accessibilityLabel={`Dhaka, ${weather.temperature} degrees, ${weather.label}`}
         >
-          <WeatherIcon size={14} color={c.muted} />
-          <Text style={{ color: c.muted, fontSize: c.fontSize.xs }}>
+          <WeatherIcon size={13} color={c.accent} />
+          <Text
+            style={{ color: c.accent, fontSize: c.fontSize.xs, fontWeight: "600" }}
+          >
             {weather.temperature}&deg;
           </Text>
         </View>
@@ -129,10 +143,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 14,
-    gap: 12,
+    gap: 10,
+    marginBottom: 18,
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 6,
+    borderWidth: 1,
   },
   greeting: { flexDirection: "row", alignItems: "center", gap: 7, flex: 1 },
   text: { flex: 1 },
-  weather: { flexDirection: "row", alignItems: "center", gap: 4 },
+  weather: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
 });

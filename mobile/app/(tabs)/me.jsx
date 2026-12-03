@@ -14,6 +14,7 @@ import {
   Moon,
   Pencil,
   ShieldCheck,
+  Sun,
   User,
   Vibrate,
 } from "lucide-react-native";
@@ -276,9 +277,14 @@ export default function Me() {
           disabled={!prefs}
         />
         <SettingRow
-          icon={Moon}
-          label="Appearance"
-          value="Follows your phone's setting"
+          icon={c.isDark ? Moon : Sun}
+          label="Dark mode"
+          value={c.isDark ? "On" : "Off"}
+          toggled={c.isDark}
+          onToggle={() => {
+            haptics.tapped();
+            c.toggleTheme();
+          }}
           last
         />
       </Section>

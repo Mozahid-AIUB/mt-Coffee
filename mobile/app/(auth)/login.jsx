@@ -16,6 +16,7 @@ import { Lock, Mail } from "lucide-react-native";
 
 import Button from "../../src/components/Button";
 import ControlledInput from "../../src/components/ControlledInput";
+import SteamingCup from "../../src/components/SteamingCup";
 import { useAuth } from "../../src/context/AuthContext";
 import { useTheme } from "../../src/theme/useTheme";
 import { COMPANY_DOMAIN, loginSchema } from "../../src/utils/validators";
@@ -71,10 +72,17 @@ export default function Login() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 32 },
+          {
+            paddingTop: insets.top + 24,
+            paddingBottom: insets.bottom + 32,
+          },
         ]}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={styles.brand}>
+          <SteamingCup size={68} />
+        </View>
+
         <Text style={[styles.title, { color: c.fg, fontSize: c.fontSize.xxl }]}>
           Welcome back
         </Text>
@@ -162,9 +170,12 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 16 },
-  title: { fontWeight: "700", letterSpacing: -0.5 },
-  subtitle: { marginTop: 4, marginBottom: 28 },
+  // flexGrow lets the form sit in the middle of a tall screen while
+  // still scrolling once the keyboard is up
+  content: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 16 },
+  brand: { alignItems: "center", marginBottom: 20 },
+  title: { fontWeight: "700", letterSpacing: -0.5, textAlign: "center" },
+  subtitle: { marginTop: 4, marginBottom: 28, textAlign: "center" },
   banner: { paddingHorizontal: 14, paddingVertical: 11, marginBottom: 16 },
   bannerText: { fontWeight: "500" },
   field: { marginBottom: 16 },
