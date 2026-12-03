@@ -177,23 +177,6 @@ export default function AdminMenu() {
     }
   };
 
-  // Allowed while check-in is open, even with check-ins: only the dishes are
-  // frozen then, not the cut-off
-  const saveCutoffOnly = async () => {
-    setBusy(true);
-    try {
-      await updateMenu(menu.id, { cutoffTime });
-      toast("Check-in time updated");
-      await load();
-    } catch (e) {
-      popupError(
-        "Could not update",
-        apiErrorMessage(e)
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const remove = async () => {
     const ok = await popupConfirm(
@@ -242,7 +225,8 @@ export default function AdminMenu() {
     timeZone: "UTC",
   });
 
-  const checkins = menu?.dishes?.reduce((n, d) => n + (d.checkinCount ?? 0), 0) ?? 0;
+  // The API sends the menu's own count; per-dish counts are not exposed
+  const checkins = menu?.checkinCount ?? 0;
   const closed = menu?.cutoffAt ? now >= Date.parse(menu.cutoffAt) : false;
 
   return (
@@ -328,42 +312,45 @@ export default function AdminMenu() {
               onChange={changeDish}
               onRemove={removeDish}
               removable={dishes.length > 1}
-              disabled={busy || checkins > 0}
+              disabled={busy}
             />
           ))}
         </View>
 
-        {checkins > 0 ? (
-          <Text style={[styles.hint, { color: c.muted, fontSize: c.fontSize.xs }]}>
-            The dishes are locked because employees have already checked in. The
-            check-in time can still be changed.
+        <Pressable
+          onPress={() => setDishes((prev) => [...prev, { ...BLANK_DISH }])}
+          disabled={busy}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.addDish,
+            { borderColor: c.border, borderRadius: c.radius.md, opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          <Plus size={15} color={c.muted} />
+          <Text style={{ color: c.muted, fontSize: c.fontSize.xs, fontWeight: "600" }}>
+            Add dish
           </Text>
-        ) : (
-          <Pressable
-            onPress={() => setDishes((prev) => [...prev, { ...BLANK_DISH }])}
-            disabled={busy}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.addDish,
-              { borderColor: c.border, borderRadius: c.radius.md, opacity: pressed ? 0.6 : 1 },
+        </Pressable>
+
+        {/* Changing the dishes clears every check-in made against the old
+            ones. The admin can still do it — they are the one who knows the
+            kitchen ran out — but they should know first. */}
+        {checkins > 0 && (
+          <Text
+            style={[
+              styles.hint,
+              { color: c.warning, fontSize: c.fontSize.xs },
             ]}
           >
-            <Plus size={15} color={c.muted} />
-            <Text style={{ color: c.muted, fontSize: c.fontSize.xs, fontWeight: "600" }}>
-              Add dish
-            </Text>
-          </Pressable>
+            {checkins} {checkins === 1 ? "person has" : "people have"} checked in.
+            Changing the dishes clears their choices and notifies them to check
+            in again. Changing only the time leaves them alone.
+          </Text>
         )}
 
-        {checkins > 0 ? (
-          <Button icon={Save} onPress={saveCutoffOnly} loading={busy} style={styles.save}>
-            Update check-in time
-          </Button>
-        ) : (
-          <Button icon={Save} onPress={save} loading={busy} style={styles.save}>
-            {menu ? "Save menu" : "Publish menu"}
-          </Button>
-        )}
+        <Button icon={Save} onPress={save} loading={busy} style={styles.save}>
+          {menu ? "Save menu" : "Publish menu"}
+        </Button>
 
         {menu && checkins === 0 && (
           <Button variant="danger" icon={Trash2} onPress={remove} disabled={busy} style={styles.delete}>
