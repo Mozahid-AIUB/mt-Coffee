@@ -23,6 +23,7 @@ export async function getReport(date) {
   return {
     ...raw,
     total: raw.totalSelections,
+    menuDishCount: raw.menuDishCount ?? 0,
     perDish: Object.entries(raw.dishCounts).map(([name, count]) => ({ name, count })),
   };
 }

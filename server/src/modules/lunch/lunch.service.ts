@@ -583,15 +583,31 @@ import {
       },
     });
 
-    // Calculate dish-wise selection counts.
+    // The menu itself, so the report can say what was offered and not only
+    // what was taken. A dish nobody chose still belongs in the report: it
+    // is how the kitchen learns what to stop cooking.
+    const menu = await this.prisma.lunchMenu.findUnique({
+      where: { date: lunchDate },
+      select: {
+        dishes: {
+          where: { isActive: true },
+          select: { name: true },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+
+    // Every dish on the menu starts at zero, then the check-ins are counted
+    // on top. A dish that was removed after somebody chose it still shows,
+    // because their check-in names it.
     const dishCounts = checkins.reduce(
       (counts, checkin) => {
-        counts[checkin.dishName] =
-          (counts[checkin.dishName] || 0) + 1;
-
+        counts[checkin.dishName] = (counts[checkin.dishName] || 0) + 1;
         return counts;
       },
-      {} as Record<string, number>,
+      Object.fromEntries(
+        (menu?.dishes ?? []).map((dish) => [dish.name, 0]),
+      ) as Record<string, number>,
     );
 
     return {
@@ -600,6 +616,7 @@ import {
       data: {
         date,
         totalSelections: checkins.length,
+        menuDishCount: menu?.dishes.length ?? 0,
         dishCounts,
         employees: checkins.map((checkin) => ({
           fullName: checkin.user.fullName,
