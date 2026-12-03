@@ -48,6 +48,11 @@ model LunchMenu {
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @db.Timestamptz(6)
 
+  /// When the "check-in closes soon" reminder went out, so it is sent once
+  /// per menu. Cleared when an admin moves the cut-off later, which makes
+  /// an already-sent reminder wrong.
+  reminderSentAt DateTime? @db.Timestamptz(6)
+
   creator  User           @relation("MenuCreator", fields: [createdById], references: [id], onDelete: Restrict)
   dishes   LunchDish[]
   checkins LunchCheckin[]
@@ -125,12 +130,28 @@ model SnackOrder {
   @@map("snack_orders")
 }
 
+/// How a subscription reaches its device. Browsers speak Web Push; the
+/// mobile app has no endpoint or keys and is reached through Expo instead.
+enum PushChannel {
+  WEB_PUSH @map("web_push")
+  EXPO     @map("expo")
+}
+
 model PushSubscription {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @db.Uuid
+  channel   PushChannel @default(WEB_PUSH)
+
+  /// Web Push: the browser's endpoint URL.
+  /// Expo: the ExponentPushToken. Unique either way, so re-registering the
+  /// same device updates its row rather than adding another.
   endpoint  String   @unique
+
+  /// Web Push encryption keys. Empty strings for an Expo subscription,
+  /// which carries no keys of its own.
   p256dh    String
   auth      String
+
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 

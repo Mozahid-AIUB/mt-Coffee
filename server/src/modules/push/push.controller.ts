@@ -16,6 +16,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 
 import { PushService } from './push.service';
 import { SavePushSubscriptionDto } from './dto/save-push-subscription.dto';
+import { SaveExpoTokenDto } from './dto/save-expo-token.dto';
 import { RemovePushSubscriptionDto } from './dto/remove-push-subcription.dto';
 
 interface AuthenticatedRequest extends Request {
@@ -56,6 +57,24 @@ export class PushController {
     );
   }
 
+  // The mobile app's equivalent of /subscribe. It is a separate route
+  // because an Expo token is neither a URL nor accompanied by keys, so it
+  // cannot pass the Web Push DTO.
+  @Post('expo-token')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN', 'EMPLOYEE')
+  async saveExpoToken(
+    @Body() expoTokenDto: SaveExpoTokenDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.pushService.saveExpoToken(
+      request.user.id,
+      expoTokenDto.token,
+    );
+  }
+
+  // Unsubscribing works the same for both: the endpoint column holds the
+  // browser URL or the Expo token, and either identifies one device.
   @Delete('subscribe')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN', 'EMPLOYEE')

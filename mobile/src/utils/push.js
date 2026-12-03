@@ -3,6 +3,8 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 
+import { registerExpoToken, unregisterExpoToken } from "../api/pushApi";
+
 /**
  * Push notifications for the app.
  *
@@ -11,9 +13,8 @@ import * as Notifications from "expo-notifications";
  * token instead — ExponentPushToken[...] — and Expo's service fans it out to
  * APNs and FCM.
  *
- * The API stores only Web Push subscriptions today (push_subscriptions has
- * endpoint, p256dh, auth), so registerForPush() below returns the token and
- * leaves sending it to the server for when that endpoint exists.
+ * The API stores both: push_subscriptions.channel says which protocol a row
+ * speaks, and POST /push/expo-token registers one of these tokens.
  */
 
 // A notification arriving while the app is open should still be seen: the
@@ -77,11 +78,44 @@ export async function registerForPush() {
   if (!projectId) return null;
 
   try {
-    const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
-    return data;
+    const { data: token } = await Notifications.getExpoPushTokenAsync({
+      projectId,
+    });
+
+    // Registering is what actually makes the device reachable; a token the
+    // API never saw is of no use to anyone
+    await registerExpoToken(token);
+
+    return token;
   } catch {
-    // No network, or a project not set up for push yet
+    // No network, a project not set up for push, or the API refused it
     return null;
+  }
+}
+
+/**
+ * Stops notifications reaching this device.
+ *
+ * The token is left on the device — Expo keeps issuing the same one — and
+ * only the API's copy goes, so turning notifications back on costs one
+ * request rather than another permission prompt.
+ */
+export async function unregisterPush() {
+  if (!Device.isDevice) return;
+
+  const projectId =
+    Constants.expoConfig?.extra?.eas?.projectId ??
+    Constants.easConfig?.projectId;
+
+  if (!projectId) return;
+
+  try {
+    const { data: token } = await Notifications.getExpoPushTokenAsync({
+      projectId,
+    });
+    await unregisterExpoToken(token);
+  } catch {
+    // Offline, or the API never had it. The preference is off either way.
   }
 }
 

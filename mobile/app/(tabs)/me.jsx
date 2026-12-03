@@ -28,7 +28,11 @@ import { useTheme } from "../../src/theme/useTheme";
 import * as haptics from "../../src/utils/haptics";
 import { getPrefs, setPref } from "../../src/utils/prefs";
 import { popupConfirm } from "../../src/utils/popup";
-import { hasPushPermission, registerForPush } from "../../src/utils/push";
+import {
+  hasPushPermission,
+  registerForPush,
+  unregisterPush,
+} from "../../src/utils/push";
 import { changePasswordSchema, profileSchema } from "../../src/utils/validators";
 
 /** The round badge with the user's initials. */
@@ -133,6 +137,8 @@ export default function Me() {
     async (next) => {
       if (!next) {
         await update("notifications", false);
+        // Drop the API's copy too, or the server keeps sending
+        void unregisterPush();
         return;
       }
 
