@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Search, Users, Shield, UserCheck, UserX } from "lucide-react";
 import { motion } from "motion/react";
 import { getUsers, toggleActive } from "../api/adminUsersApi";
+import { apiErrorMessage } from "../utils/apiError";
 import { popupConfirm, popupError, popupQuick } from "../utils/popup";
 import { isAdmin as roleIsAdmin } from "../utils/roles";
 
@@ -25,7 +26,7 @@ function EmployeeRow({ user, onToggle }) {
       await onToggle(user.id, !user.isActive);
       popupQuick(`${user.fullName} ${user.isActive ? "deactivated" : "activated"}`);
     } catch (e) {
-      popupError("Could not update", e.message);
+      popupError("Could not update", apiErrorMessage(e));
     } finally {
       setBusy(false);
     }

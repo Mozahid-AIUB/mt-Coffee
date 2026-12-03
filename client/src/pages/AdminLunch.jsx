@@ -15,6 +15,7 @@ import {
   DEFAULT_CUTOFF_TIME,
 } from "../utils/dhaka";
 import { useNow } from "../hooks/useNow";
+import { apiErrorMessage } from "../utils/apiError";
 import { popupConfirm, popupError, popupQuick, popupSuccess } from "../utils/popup";
 
 // ========== Dish Input Row ==========
@@ -74,6 +75,12 @@ function MenuForm({ editMenu, onSave, onCancel }) {
 
   const isEdit = !!editMenu;
 
+  // The API refuses new dishes once anybody has checked in, since replacing
+  // them would strip the choice off every check-in. The cut-off can still
+  // move, which is the whole reason to open this form in that state.
+  const checkedIn = editMenu?.checkinCount ?? 0;
+  const dishesLocked = isEdit && checkedIn > 0;
+
   const changeDish = (i, field, val) => {
     setDishes((prev) => {
       const copy = [...prev];
@@ -109,6 +116,9 @@ function MenuForm({ editMenu, onSave, onCancel }) {
         setDateErr("");
       }
     }
+    // Locked dishes are not sent, so they need no validation
+    if (dishesLocked) return ok;
+
     const names = new Set();
     const updated = dishes.map((d) => {
       let err = "";
@@ -132,14 +142,15 @@ function MenuForm({ editMenu, onSave, onCancel }) {
         description: (d.description || "").trim() || undefined,
       }));
       if (isEdit) {
-        await onSave(editMenu.id, cleanDishes, cutoffTime);
+        // Sending dishes while they are locked is a guaranteed 400
+        await onSave(editMenu.id, dishesLocked ? undefined : cleanDishes, cutoffTime);
         popupQuick("Menu updated");
       } else {
         await onSave(date, cleanDishes, cutoffTime);
         popupSuccess("Menu saved", `${dayNameOf(date)}, ${formatDate(date)}`);
       }
     } catch (e) {
-      popupError("Could not save", e.message);
+      popupError("Could not save", apiErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -221,15 +232,23 @@ function MenuForm({ editMenu, onSave, onCancel }) {
       </div>
 
       {/* Dish list */}
+      {dishesLocked && (
+        <p className="mb-3 rounded-xl bg-warning/10 px-3 py-2.5 text-xs text-warning">
+          {checkedIn} {checkedIn === 1 ? "person has" : "people have"} already
+          checked in, so the dishes cannot change — it would lose what they
+          chose. You can still move the check-in time above.
+        </p>
+      )}
+
       <div className="space-y-3">
         {dishes.map((d, i) => (
-          <DishRow key={i} dish={d} index={i} onChange={changeDish} onRemove={removeDish} disabled={busy} />
+          <DishRow key={i} dish={d} index={i} onChange={changeDish} onRemove={removeDish} disabled={busy || dishesLocked} />
         ))}
       </div>
       <button
         type="button"
         onClick={addDish}
-        disabled={busy}
+        disabled={busy || dishesLocked}
         className="mt-3 flex h-9 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-xs font-medium text-muted transition hover:bg-surface-2 disabled:opacity-50"
       >
         <Plus className="size-3.5" /> Add dish
@@ -247,7 +266,7 @@ function MenuForm({ editMenu, onSave, onCancel }) {
         ) : (
           <Save className="size-4" />
         )}
-        {isEdit ? "Update Menu" : "Save Menu"}
+        {!isEdit ? "Save Menu" : dishesLocked ? "Update check-in time" : "Update Menu"}
       </button>
     </motion.div>
   );
@@ -257,14 +276,22 @@ function MenuForm({ editMenu, onSave, onCancel }) {
 function MenuCard({ menu, now, onEdit, onDelete }) {
   const [busy, setBusy] = useState(false);
   const isClosed = now >= Date.parse(menu.cutoffAt);
-  const totalCheckins = menu.dishes.reduce((n, d) => n + (d.checkinCount || 0), 0);
+  // The API sends the menu's own count; per-dish counts are not exposed
+  const totalCheckins = menu.checkinCount ?? 0;
 
   const handleDelete = async () => {
+    // The API refuses this, so say so here rather than after a failed call
+    if (totalCheckins > 0) {
+      await popupError(
+        "This menu cannot be deleted",
+        `${totalCheckins} ${totalCheckins === 1 ? "person has" : "people have"} already checked in for ${dayNameOf(menu.date)}. Deleting it would lose their choices. You can still change when check-in closes.`
+      );
+      return;
+    }
+
     const ok = await popupConfirm(
       "Delete this menu?",
-      totalCheckins > 0
-        ? `${totalCheckins} employee(s) already checked in — their choices will be lost.`
-        : `${dayNameOf(menu.date)}, ${formatDate(menu.date)}`,
+      `${dayNameOf(menu.date)}, ${formatDate(menu.date)}`,
       "Yes, delete"
     );
     if (!ok) return;
@@ -273,7 +300,7 @@ function MenuCard({ menu, now, onEdit, onDelete }) {
       await onDelete(menu.id);
       popupQuick("Menu deleted");
     } catch (e) {
-      popupError("Could not delete", e.message);
+      popupError("Could not delete", apiErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -314,7 +341,10 @@ function MenuCard({ menu, now, onEdit, onDelete }) {
       </ul>
 
       {totalCheckins > 0 && (
-        <p className="mt-2 text-xs text-muted">{totalCheckins} check-in(s) total</p>
+        <p className="mt-2 rounded-xl bg-warning/10 px-3 py-2 text-xs text-warning">
+          {totalCheckins} {totalCheckins === 1 ? "person has" : "people have"} checked
+          in. The dishes are locked — only the check-in time can change.
+        </p>
       )}
 
       <div className="mt-4 flex gap-2">

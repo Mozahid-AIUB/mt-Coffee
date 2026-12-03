@@ -103,6 +103,10 @@ export function relativeDayLabel(date, now = Date.now()) {
 
   if (ymd === today) return "Today";
 
+  const tomorrow = new Date(today + "T00:00:00Z");
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  if (ymd === tomorrow.toISOString().slice(0, 10)) return "Tomorrow";
+
   const yesterday = new Date(today + "T00:00:00Z");
   yesterday.setUTCDate(yesterday.getUTCDate() - 1);
 
@@ -127,11 +131,20 @@ export function shiftYmd(date, days) {
   return d.toISOString().slice(0, 10);
 }
 
-export function recentDays(count = 7, now = Date.now()) {
-  const days = [];
+/**
+ * Dates for the report picker: tomorrow first, then today and backwards.
+ *
+ * Tomorrow leads because that is the report the kitchen acts on — how many
+ * lunches to cook, and of what. The past is a record; tomorrow is the job.
+ *
+ * Every day, not only Sunday to Thursday: a menu can exist for any date an
+ * admin published one for, and a report nobody can reach is no report.
+ */
+export function reportDays(past = 6, now = Date.now()) {
+  const days = [shiftYmd(todayYmd(now), 1)];
   const cursor = new Date(todayYmd(now) + "T00:00:00Z");
 
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i <= past; i++) {
     days.push(cursor.toISOString().slice(0, 10));
     cursor.setUTCDate(cursor.getUTCDate() - 1);
   }

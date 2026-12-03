@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, LogIn, LogOut } from "lucide-react";
 import { getWeek, checkin, cancelCheckin } from "../api/lunchApi";
 import { formatCutoffClock } from "../utils/dhaka";
+import { apiErrorMessage } from "../utils/apiError";
 import { popupError, popupQuick } from "../utils/popup";
 
 function Skeleton() {
@@ -60,7 +61,7 @@ export default function Lunch() {
       await popupQuick("Checked in! You will have lunch tomorrow.");
       await load();
     } catch (e) {
-      popupError("Could not check in", e.response?.data?.message || e.message);
+      popupError("Could not check in", e.response?.data?.message || apiErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -77,7 +78,7 @@ export default function Lunch() {
       await popupQuick("Checked out. You won't have lunch tomorrow.");
       await load();
     } catch (e) {
-      popupError("Could not check out", e.response?.data?.message || e.message);
+      popupError("Could not check out", e.response?.data?.message || apiErrorMessage(e));
     } finally {
       setBusy(false);
     }

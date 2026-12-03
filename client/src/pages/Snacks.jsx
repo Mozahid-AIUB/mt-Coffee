@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { getItems, placeOrder, getMyOrders, cancelOrder } from "../api/snacksApi";
 import { snackServiceOpen, formatClock } from "../utils/dhaka";
 import { useNow } from "../hooks/useNow";
+import { apiErrorMessage } from "../utils/apiError";
 import { popupConfirm, popupError, popupQuick } from "../utils/popup";
 import StatusBadge from "../components/StatusBadge";
 import SnackItemCard from "../components/SnackItemCard";
@@ -28,7 +29,7 @@ function OrderRow({ order, onCancel }) {
       await onCancel(order.id);
       popupQuick("Order cancelled");
     } catch (e) {
-      popupError("Could not cancel", e.message);
+      popupError("Could not cancel", apiErrorMessage(e));
     } finally {
       setBusy(false);
     }
