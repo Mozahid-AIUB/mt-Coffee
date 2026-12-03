@@ -14,3 +14,9 @@ dist/
 expo-env.d.ts
 node_modules/
 web-build/
+
+# Firebase and Google credentials. google-services.json identifies the
+# Firebase project; a service account key can send push as this project.
+google-services.json
+GoogleService-Info.plist
+*-service-account*.json
