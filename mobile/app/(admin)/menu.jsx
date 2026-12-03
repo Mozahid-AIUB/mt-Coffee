@@ -23,12 +23,15 @@ import { popupConfirm, popupError } from "../../src/utils/popup";
 
 const BLANK_DISH = { name: "", description: "" };
 
-/** The next working day, Sunday to Thursday, in Dhaka time. */
-function nextWorkingDay() {
+/**
+ * Tomorrow, in Dhaka time.
+ *
+ * Every day, not only Sunday to Thursday: an admin can publish a menu for
+ * any date, so skipping the weekend would publish for the wrong one.
+ */
+function tomorrow() {
   const d = new Date(`${todayYmd()}T00:00:00.000Z`);
-  do {
-    d.setUTCDate(d.getUTCDate() + 1);
-  } while (d.getUTCDay() === 5 || d.getUTCDay() === 6);
+  d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
 
@@ -161,7 +164,7 @@ export default function AdminMenu() {
         await updateMenu(menu.id, { dishes: cleaned, cutoffTime });
         toast("Menu updated");
       } else {
-        await createMenu(nextWorkingDay(), cleaned, cutoffTime);
+        await createMenu(tomorrow(), cleaned, cutoffTime);
         toast("Menu published");
       }
       await load();
@@ -232,7 +235,7 @@ export default function AdminMenu() {
     );
   }
 
-  const menuDate = menu ? new Date(menu.date) : new Date(`${nextWorkingDay()}T00:00:00Z`);
+  const menuDate = menu ? new Date(menu.date) : new Date(`${tomorrow()}T00:00:00Z`);
   const dateLabel = menuDate.toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",

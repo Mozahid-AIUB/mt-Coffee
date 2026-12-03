@@ -64,15 +64,6 @@ import {
         throw new BadRequestException('Invalid lunch date.');
       }
 
-      // Only Sunday through Thursday are working days.
-      const weekday = lunchDate.getUTCDay();
-
-      if (weekday === 5 || weekday === 6) {
-        throw new BadRequestException(
-          'Lunch menus can only be created for Sunday through Thursday.',
-        );
-      }
-
       // Get today's date in Bangladesh time.
       const dhakaDate = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Dhaka',
@@ -272,17 +263,13 @@ import {
           day: '2-digit',
         }).format(new Date());
 
-        // Find the next working day (Sunday through Thursday).
+        // Tomorrow, whatever day it falls on: lunch is not restricted to
+        // Sunday–Thursday, so skipping the weekend here would hide a menu
+        // an admin published for it.
         const lunchDate = new Date(`${dhakaDate}T00:00:00.000Z`);
+        lunchDate.setUTCDate(lunchDate.getUTCDate() + 1);
 
-        do {
-          lunchDate.setUTCDate(lunchDate.getUTCDate() + 1);
-        } while (
-          lunchDate.getUTCDay() === 5 ||
-          lunchDate.getUTCDay() === 6
-        );
-
-        // Find the menu for that working day.
+        // Find the menu for that day.
         const menu = await this.prisma.lunchMenu.findUnique({
           where: {
             date: lunchDate,
