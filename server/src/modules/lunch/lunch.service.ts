@@ -3,6 +3,7 @@ import {
     BadRequestException,
     ConflictException,
     Injectable,
+    Logger,
     NotFoundException
   } from '@nestjs/common';
 
@@ -21,6 +22,8 @@ import {
 
   @Injectable()
   export class LunchService {
+    private readonly logger = new Logger(LunchService.name);
+
     constructor(
       private readonly prisma: PrismaService,
       private readonly pushService: PushService,
@@ -180,15 +183,20 @@ import {
         throw new NotFoundException('Lunch menu not found.');
       }
 
-      // Replacing the dishes would strip the choice off every check-in, so it
-      // is refused once anybody has checked in. Moving the cut-off is allowed:
-      // an admin has to be able to extend check-in while people are still
-      // arriving.
-      if (dishes && menu._count.checkins > 0) {
-        throw new BadRequestException(
-          'The dishes cannot be changed because employees have already checked in.',
-        );
-      }
+      // Replacing the dishes invalidates every check-in made against the old
+      // ones, so they are cleared and the people affected are told. The
+      // admin's decision stands either way: they are the one who knows the
+      // kitchen ran out of fish.
+      const clearsCheckins = Boolean(dishes) && menu._count.checkins > 0;
+
+      const affectedUserIds = clearsCheckins
+        ? (
+            await this.prisma.lunchCheckin.findMany({
+              where: { menuId },
+              select: { userId: true },
+            })
+          ).map((c) => c.userId)
+        : [];
 
       const cutoffAt = cutoffTime
         ? this.resolveCutoff(
@@ -200,6 +208,11 @@ import {
       // Replace the dishes in one transaction so a failure leaves nothing behind.
       const updatedMenu = await this.prisma.$transaction(async (transaction) => {
         if (dishes) {
+          // Check-ins reference a dishId, so they go before the dishes do
+          if (clearsCheckins) {
+            await transaction.lunchCheckin.deleteMany({ where: { menuId } });
+          }
+
           await transaction.lunchDish.deleteMany({
             where: { menuId },
           });
@@ -224,9 +237,20 @@ import {
         });
       });
 
+      if (clearsCheckins) {
+        await this.notifyMenuChanged(
+          affectedUserIds,
+          menu.date,
+          'The lunch menu has changed',
+          'The dishes for tomorrow were updated. Please check in again to choose.',
+        );
+      }
+
       return {
         success: true,
-        message: 'Lunch menu updated successfully.',
+        message: clearsCheckins
+          ? `Lunch menu updated. ${affectedUserIds.length} check-in(s) were cleared and those employees have been notified.`
+          : 'Lunch menu updated successfully.',
         data: updatedMenu,
       };
     }
@@ -245,14 +269,22 @@ import {
         throw new NotFoundException('Lunch menu not found.');
       }
 
-      if (menu._count.checkins > 0) {
-        throw new BadRequestException(
-          'This menu cannot be deleted because employees have already checked in.',
-        );
-      }
+      // Deleting the menu cancels lunch for that day, so any check-ins
+      // against it are meaningless — they go with it, and the people who
+      // made them are told rather than left to find out at lunchtime.
+      const affectedUserIds = (
+        await this.prisma.lunchCheckin.findMany({
+          where: { menuId },
+          select: { userId: true },
+        })
+      ).map((c) => c.userId);
 
-      // Dishes use onDelete: Restrict, so they must go first.
+      // Check-ins reference dishes, and dishes use onDelete: Restrict, so
+      // the three deletes have to run in this order.
       await this.prisma.$transaction([
+        this.prisma.lunchCheckin.deleteMany({
+          where: { menuId },
+        }),
         this.prisma.lunchDish.deleteMany({
           where: { menuId },
         }),
@@ -261,11 +293,52 @@ import {
         }),
       ]);
 
+      if (affectedUserIds.length > 0) {
+        await this.notifyMenuChanged(
+          affectedUserIds,
+          menu.date,
+          'Lunch has been cancelled',
+          'The lunch you checked in for has been cancelled.',
+        );
+      }
+
       return {
         success: true,
-        message: 'Lunch menu deleted successfully.',
-        data: { id: menuId },
+        message:
+          affectedUserIds.length > 0
+            ? `Lunch menu deleted. ${affectedUserIds.length} check-in(s) were cancelled and those employees have been notified.`
+            : 'Lunch menu deleted successfully.',
+        data: { id: menuId, cancelledCheckins: affectedUserIds.length },
       };
+    }
+
+    /**
+     * Tells the people whose check-in an admin just invalidated.
+     *
+     * A failure here must not undo the change the admin made, so it is
+     * logged rather than thrown: the menu is already saved by this point.
+     */
+    private async notifyMenuChanged(
+      userIds: string[],
+      date: Date,
+      title: string,
+      body: string,
+    ) {
+      if (userIds.length === 0) return;
+
+      try {
+        await this.pushService.notifyUsers(userIds, {
+          title,
+          body,
+          data: { type: 'lunch-menu-changed' },
+        });
+      } catch (error) {
+        this.logger.error(
+          `Could not notify ${userIds.length} employee(s) about the menu for ` +
+            `${date.toISOString().slice(0, 10)}.`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     }
 
     async getNextLunchMenu(userId?: string) {
