@@ -16,6 +16,9 @@ import {
   // unless the admin sets another time on the menu.
   const DEFAULT_CUTOFF_TIME = '22:30';
 
+  // How far ahead a menu may be published
+  const MENU_HORIZON_DAYS = 14;
+
   @Injectable()
   export class LunchService {
     constructor(
@@ -75,6 +78,17 @@ import {
       if (date < dhakaDate) {
         throw new BadRequestException(
           'Lunch menus cannot be created for past dates.',
+        );
+      }
+
+      // Far enough ahead to cover a holiday or a week off, close enough
+      // that a mistyped year is refused rather than quietly published.
+      const horizon = new Date(`${dhakaDate}T00:00:00.000Z`);
+      horizon.setUTCDate(horizon.getUTCDate() + MENU_HORIZON_DAYS);
+
+      if (date > horizon.toISOString().slice(0, 10)) {
+        throw new BadRequestException(
+          `Lunch menus can only be created up to ${MENU_HORIZON_DAYS} days ahead.`,
         );
       }
 

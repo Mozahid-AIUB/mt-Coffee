@@ -70,6 +70,16 @@ export function formatClock(now = Date.now()) {
   return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
 }
 
+// How far ahead a lunch menu may be published. Matches the API.
+export const MENU_HORIZON_DAYS = 14;
+
+/** A date shifted by whole days, as "YYYY-MM-DD". */
+export function shiftYmd(date, days) {
+  const d = new Date(toYmd(date) + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function formatCountdown(ms) {
   const totalMin = Math.max(0, Math.floor(ms / 60000));
   const d = Math.floor(totalMin / 1440);

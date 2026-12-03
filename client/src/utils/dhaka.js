@@ -117,6 +117,16 @@ export function relativeDayLabel(date, now = Date.now()) {
  * Every day, not only Sunday to Thursday: a menu can exist for any date an
  * admin published one for, and a report nobody can reach is no report.
  */
+// How far ahead a lunch menu may be published. Matches the API.
+export const MENU_HORIZON_DAYS = 14;
+
+/** A date shifted by whole days, as "YYYY-MM-DD". */
+export function shiftYmd(date, days) {
+  const d = new Date(toYmd(date) + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function recentDays(count = 7, now = Date.now()) {
   const days = [];
   const cursor = new Date(todayYmd(now) + "T00:00:00Z");
