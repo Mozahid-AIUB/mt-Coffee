@@ -15,6 +15,7 @@ import {
 import { useNow } from "../../src/hooks/useNow";
 import { useTheme } from "../../src/theme/useTheme";
 import { formatClock, snackServiceOpen } from "../../src/utils/dhaka";
+import { apiErrorMessage } from "../../src/utils/apiError";
 import { popupConfirm, popupError } from "../../src/utils/popup";
 
 // Matches the web client: new orders appear without a manual refresh
@@ -43,9 +44,7 @@ export default function Snacks() {
       setError("");
     } catch (e) {
       setError(
-        e.response
-          ? "Could not load snacks. Please try again."
-          : "Cannot reach the server. Check your connection."
+        apiErrorMessage(e)
       );
     }
   }, []);
@@ -81,7 +80,7 @@ export default function Snacks() {
     } catch (e) {
       popupError(
         "Could not place order",
-        e.response?.data?.message || "Please try again."
+        apiErrorMessage(e)
       );
       throw e;
     }
@@ -102,7 +101,7 @@ export default function Snacks() {
     } catch (e) {
       popupError(
         "Could not cancel",
-        e.response?.data?.message || "Please try again."
+        apiErrorMessage(e)
       );
     }
   };

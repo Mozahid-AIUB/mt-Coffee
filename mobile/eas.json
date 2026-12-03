@@ -17,13 +17,13 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging.manush.tech/api"
+        "EXPO_PUBLIC_API_URL": "https://mt-coffee-3bmv.onrender.com/api"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.manush.tech/api"
+        "EXPO_PUBLIC_API_URL": "https://mt-coffee-3bmv.onrender.com/api"
       }
     }
   },

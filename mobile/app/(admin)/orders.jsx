@@ -10,6 +10,7 @@ import { useConfirmExit } from "../../src/hooks/useConfirmExit";
 import { useNow } from "../../src/hooks/useNow";
 import { useTheme } from "../../src/theme/useTheme";
 import * as haptics from "../../src/utils/haptics";
+import { apiErrorMessage } from "../../src/utils/apiError";
 import { popupConfirm, popupError } from "../../src/utils/popup";
 
 // The web client polls every 10s; the tea server works from this screen
@@ -180,9 +181,7 @@ export default function AdminOrders() {
       setError("");
     } catch (e) {
       setError(
-        e.response
-          ? "Could not load orders. Please try again."
-          : "Cannot reach the server. Check your connection."
+        apiErrorMessage(e)
       );
     }
   }, []);
@@ -231,7 +230,7 @@ export default function AdminOrders() {
       haptics.failed();
       popupError(
         "Could not update",
-        e.response?.data?.message || "Please try again."
+        apiErrorMessage(e)
       );
     } finally {
       setBusyId(null);

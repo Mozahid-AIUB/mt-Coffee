@@ -11,6 +11,7 @@ import { useConfirmExit } from "../../src/hooks/useConfirmExit";
 import { useNow } from "../../src/hooks/useNow";
 import { useTheme } from "../../src/theme/useTheme";
 import { formatCountdown } from "../../src/utils/dhaka";
+import { apiErrorMessage } from "../../src/utils/apiError";
 import { popupConfirm, popupError } from "../../src/utils/popup";
 import * as haptics from "../../src/utils/haptics";
 
@@ -94,9 +95,7 @@ export default function Lunch() {
       });
     } catch (e) {
       setError(
-        e.response
-          ? "Could not load the lunch menu. Please try again."
-          : "Cannot reach the server. Check your connection."
+        apiErrorMessage(e)
       );
     }
   }, []);
@@ -126,7 +125,7 @@ export default function Lunch() {
       haptics.failed();
       popupError(
         "Could not check in",
-        e.response?.data?.message || "Please try again."
+        apiErrorMessage(e)
       );
     } finally {
       setBusy(false);
@@ -151,7 +150,7 @@ export default function Lunch() {
       haptics.failed();
       popupError(
         "Could not cancel",
-        e.response?.data?.message || "Please try again."
+        apiErrorMessage(e)
       );
     } finally {
       setBusy(false);
