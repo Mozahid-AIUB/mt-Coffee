@@ -40,9 +40,11 @@
       "typedRoutes": true
     },
     "extra": {
+      "router": {},
       "eas": {
-        "projectId": "00000000-0000-0000-0000-000000000000"
+        "projectId": "1240441b-8b1b-466a-9ad7-fe35ff0e6e72"
       }
-    }
+    },
+    "owner": "mozahidislam"
   }
 }
