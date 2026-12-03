@@ -3,6 +3,9 @@ import { Plus, Trash2, Save, Edit3, X, Clock, ChefHat } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { getMenus, createMenu, updateMenu, deleteMenu } from "../api/adminLunchApi";
 import {
+  MENU_HORIZON_DAYS,
+  shiftYmd,
+  todayYmd,
   weekDates,
   dayNameOf,
   formatDate,
@@ -54,7 +57,10 @@ function DishRow({ dish, index, onChange, onRemove, disabled }) {
 
 // ========== Menu Form (create / edit) ==========
 function MenuForm({ editMenu, onSave, onCancel }) {
-  const [date, setDate] = useState(toYmd(editMenu?.date) || "");
+  // Tomorrow by default: that is what nearly every menu is for
+  const [date, setDate] = useState(
+    () => toYmd(editMenu?.date) || shiftYmd(todayYmd(), 1)
+  );
   const [dishes, setDishes] = useState(
     editMenu?.dishes?.map((d) => ({ ...d, _errName: "" })) || [
       { id: "", name: "", description: "", _errName: "" },
@@ -91,7 +97,17 @@ function MenuForm({ editMenu, onSave, onCancel }) {
       setDateErr("Pick a date");
       ok = false;
     } else if (!isEdit) {
-      setDateErr("");
+      // Matches the API's horizon, so a refusal is caught before the request
+      const maxDate = shiftYmd(todayYmd(), MENU_HORIZON_DAYS);
+      if (date < todayYmd()) {
+        setDateErr("That date has passed");
+        ok = false;
+      } else if (date > maxDate) {
+        setDateErr(`Menus can only be published ${MENU_HORIZON_DAYS} days ahead`);
+        ok = false;
+      } else {
+        setDateErr("");
+      }
     }
     const names = new Set();
     const updated = dishes.map((d) => {
@@ -154,6 +170,8 @@ function MenuForm({ editMenu, onSave, onCancel }) {
             id="menu-date"
             type="date"
             value={date}
+            min={todayYmd()}
+            max={shiftYmd(todayYmd(), MENU_HORIZON_DAYS)}
             onChange={(e) => { setDate(e.target.value); setDateErr(""); }}
             disabled={busy}
             className={`h-10 w-full rounded-xl border bg-transparent px-3 text-sm outline-none transition focus:ring-2 focus:ring-accent/40 ${
@@ -161,6 +179,12 @@ function MenuForm({ editMenu, onSave, onCancel }) {
             }`}
           />
           {dateErr && <p className="mt-1 text-xs text-danger">{dateErr}</p>}
+          {!dateErr && date && date > shiftYmd(todayYmd(), 3) && (
+            <p className="mt-1 text-xs text-warning">
+              That is {dayNameOf(date)}, {formatDate(date)} — further ahead
+              than usual. Check the date is right.
+            </p>
+          )}
         </div>
       )}
 
